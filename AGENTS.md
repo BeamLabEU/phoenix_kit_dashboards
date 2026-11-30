@@ -179,8 +179,12 @@ Repo-local aliases:
   and `use PhoenixKit.SchemaPrefix` on every table-backed schema.
 - **Content-Security-Policy:** everything rendered must work under a host policy
   that allows inline code by nonce only (core:
-  `guides/content-security-policy.md`); `test/csp_inline_tags_test.exs` enforces
-  it. An inline `<style>` / `<script>` takes
+  `guides/content-security-policy.md`); see the "Content-Security-Policy"
+  section below.
+
+### Content-Security-Policy
+
+- **The module's own tags and handlers.** An inline `<style>` / `<script>` takes
   `nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}` (`:script`), which
   feature-detects core's `PhoenixKitWeb.CSP` (absent at the core floor: `nil`,
   no attribute); never call core's module directly. No inline event handlers
@@ -192,6 +196,31 @@ Repo-local aliases:
   window.PhoenixKitInternals.adoptStyle &&
   window.PhoenixKitInternals.adoptStyle(el)`; styling through `el.style.*` is
   not affected by the policy.
+- **Leaf renders an inline `<style>` and `<script>` of its own.** Its one render
+  here is a `:text` widget setting (the Note's Body) in the builder's settings
+  modal (`BuilderComponents.settings_field/1`). It passes
+  `script_nonce={PhoenixKitDashboards.Web.CSP.nonce(:script) || ""}` and
+  `style_nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}`; every new Leaf
+  render does the same.
+- **Render Leaf as `<.live_component module={Leaf}>`**, not `<.leaf_editor>`.
+  `style_nonce` is Leaf 0.13.5 and is not required (this module has no Leaf
+  requirement of its own, and core's floor admits older ones): through the live
+  component an older Leaf ignores it without a warning and puts `script_nonce`
+  on both tags, while the function component warns, which fails
+  `--warnings-as-errors`. With a style nonce Leaf also moves its `style`
+  attributes aside for its hook to apply, so the `leaf.js` the page serves must
+  match the Hex package.
+- **How the nonces get there.** The modal opens on an event, so Leaf is never in
+  the first (dead) render; `BuilderLive` is routed into core's admin live
+  session and does `use PhoenixKitWeb, :live_view`, which restores the nonces
+  in the connected process. The embedded views render no Leaf. The module
+  renders no `<iframe srcdoc>`.
+
+Guarded by `test/csp_inline_tags_test.exs` (sources: inline tags, handlers, the
+bundle, both nonces on every Leaf render) and
+`test/web/builder_live_csp_test.exs` (the rendered editor with and without
+nonces, `BuilderLive`'s `on_mount`; what the installed core or Leaf lacks is
+reported as skipped).
 
 ### Landmines
 
