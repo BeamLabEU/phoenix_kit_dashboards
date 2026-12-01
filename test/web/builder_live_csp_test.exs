@@ -76,6 +76,9 @@ defmodule PhoenixKitDashboards.Web.BuilderCSPTest do
     end
   end
 
+  # Skips are per test, not module-level: the no-nonce test at the bottom is
+  # the backwards-compat check and must run on the floor versions too (an old
+  # core / old Leaf is exactly where it matters).
   if @missing != [], do: @tag(skip: Enum.join(@missing, "; "))
 
   test "the editor carries the page's script and style nonces", %{conn: conn} do

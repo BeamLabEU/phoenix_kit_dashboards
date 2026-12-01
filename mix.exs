@@ -104,6 +104,13 @@ defmodule PhoenixKitDashboards.MixProject do
       # through every core 3.x (see test/core_pin_conformance_test.exs).
       pk_dep(:phoenix_kit, ">= 3.5.0 and < 4.0.0"),
 
+      # Security floor for advisory EEF-CVE-2026-133555. db_connection rides in
+      # transitively (phoenix_kit -> ecto_sql -> `~> 2.9`), and that requirement
+      # alone still admits the vulnerable 2.10.2 — a library's own lock never
+      # constrains the host, so the floor has to be a requirement here for any
+      # resolution that includes this package to land on >= 2.10.3.
+      {:db_connection, ">= 2.10.3"},
+
       # Per-module i18n — own Gettext backend for the sidebar tab labels and
       # this module's own UI strings (see `PhoenixKitDashboards.Gettext`).
       {:gettext, "~> 1.0"},

@@ -11,7 +11,11 @@ provider returns from `phoenix_kit_widgets/0`; a dashboard is a user-owned 2D
 canvas of placed widget *instances*, persisted as a JSONB `layout` list, scoped
 personal / system / role.
 
-- **Depends on:** `phoenix_kit` `>= 3.5.0 and < 4.0.0` (Hex). No sibling `phoenix_kit_*` deps —
+- **Depends on:** `phoenix_kit` `>= 3.5.0 and < 4.0.0` (Hex) and `db_connection >= 2.10.3`
+  (Hex — a security floor for advisory EEF-CVE-2026-133555: db_connection arrives
+  transitively via core's ecto_sql, whose `~> 2.9` alone still admits the vulnerable
+  release, and a library's own lock never constrains the host, so the floor is a
+  requirement in `mix.exs`, not just a lock entry). No sibling `phoenix_kit_*` deps —
   the widget contract is duck-typed, so a provider is never a dependency.
 - **Consumed by:** nothing. The dependency arrow points one way (a provider
   exposes `phoenix_kit_widgets/0`; this module discovers it at runtime).
