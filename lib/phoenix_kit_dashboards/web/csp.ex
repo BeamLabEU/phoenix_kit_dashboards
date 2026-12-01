@@ -1,9 +1,22 @@
 defmodule PhoenixKitDashboards.Web.CSP do
   @moduledoc """
-  The host's Content-Security-Policy nonce for the inline `<style>` tags this module renders,
-  read from core's `PhoenixKitWeb.CSP` when the installed core has it.
+  The host's Content-Security-Policy nonces for the inline tags on this module's pages, read
+  from core's `PhoenixKitWeb.CSP` when the installed core has it: the `<style>` tags this
+  module renders, and the `<style>` and `<script>` Leaf renders for a rich-text setting.
 
       <style nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}>
+
+      <.live_component
+        module={Leaf}
+        script_nonce={PhoenixKitDashboards.Web.CSP.nonce(:script) || ""}
+        style_nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}
+      />
+
+  `script_nonce` is a string to Leaf, `""` for none; `style_nonce` is `nil` for none.
+  `style_nonce` is Leaf 0.13.5: through `<.live_component module={Leaf}>` an older Leaf
+  ignores it, without a warning, and puts `script_nonce` on both tags. **Only through that
+  form**: the function component `<.leaf_editor style_nonce={…}>` declares its attributes
+  and warns on an older Leaf, which fails `--warnings-as-errors`.
 
   Core gained `PhoenixKitWeb.CSP` after this module's core floor, so every call here is
   feature-detected: on an older core `nonce/1` is `nil` (HEEx renders no attribute) and the
@@ -17,7 +30,8 @@ defmodule PhoenixKitDashboards.Web.CSP do
   (`use PhoenixKitWeb, :live_view`) get core's own `on_mount`.
 
   Inline event handlers (`onclick="…"`) cannot take a nonce: the module renders none.
-  `test/csp_inline_tags_test.exs` enforces both rules.
+  `test/csp_inline_tags_test.exs` enforces the nonces (on the module's own tags and on every
+  Leaf render) and the absence of handlers.
   """
 
   @core PhoenixKitWeb.CSP

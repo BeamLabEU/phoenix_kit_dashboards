@@ -2,8 +2,11 @@ defmodule PhoenixKitDashboards.CSPInlineTagsTest do
   @moduledoc """
   The pages of this module work under a host Content-Security-Policy that allows inline code
   by nonce only (`script-src 'self' 'nonce-…'`): every inline `<style>` / `<script>` carries
-  the nonce (`PhoenixKitDashboards.Web.CSP.nonce/1`), there is no inline event handler (no
-  nonce can cover an attribute), and the hook bundle builds neither.
+  the nonce (`PhoenixKitDashboards.Web.CSP.nonce/1`), the Leaf editor, which renders its own,
+  is given both nonces, there is no inline event handler (no nonce can cover an attribute),
+  and the hook bundle builds neither.
+
+  Source checks only; what a rendered editor carries is `PhoenixKitDashboards.Web.BuilderCSPTest`.
 
   Modelled on core's `test/phoenix_kit_web/csp_inline_tags_test.exs`.
   """
@@ -12,6 +15,14 @@ defmodule PhoenixKitDashboards.CSPInlineTagsTest do
   @doc_heredoc ~r/@(?:moduledoc|doc|typedoc|shortdoc)\s+(?:~[sS])?"""\n.*?\n\s*"""/s
 
   @bundle "priv/static/assets/phoenix_kit_dashboards.js"
+
+  # The opening tag of a component that may render Leaf, up to its own `>`: a value in `{…}`
+  # (braces nested) or in quotes may hold a `>`, and a render with an inner block must not
+  # borrow the attributes of what is inside it.
+  @component_tag ~r/<(?:\.live_component|(?:Leaf)?\.leaf_editor)(?![\w.])(?:(\{(?:[^{}]++|(?1))*+\})|"[^"]*+"|[^>{}"])*+>/
+
+  # Every way a source names a Leaf render, to hold the pattern above to account.
+  @leaf_mention ~r/\smodule=\{Leaf\}|<(?:Leaf)?\.leaf_editor(?![\w.])/
 
   # No exemptions: nothing this module renders is cached or the same for everyone.
   @tag_opening ~r/<(script|style)\b[^>]*>/s
@@ -42,6 +53,70 @@ defmodule PhoenixKitDashboards.CSPInlineTagsTest do
         assert opening == "<style nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}>"
       end
     end
+  end
+
+  # Leaf renders an inline `<style>` and `<script>` of its own, which the checks above cannot
+  # see (they are in the dependency): each render of it hands over both nonces.
+  test "every Leaf editor rendered in lib/ is given both nonces" do
+    sources =
+      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+          do: {path, path |> File.read!() |> markup_source()}
+
+    renders = for {path, source} <- sources, tag <- leaf_renders(source), do: {path, tag}
+
+    mentions =
+      Enum.sum(for {_path, source} <- sources, do: length(Regex.scan(@leaf_mention, source)))
+
+    assert renders != [], "no Leaf render found: the pattern no longer matches the sources"
+    assert length(renders) == mentions, "a Leaf render the pattern does not match"
+
+    offenders = for {path, tag} <- renders, not both_nonces?(tag), do: path
+
+    assert offenders == [],
+           "Leaf without `script_nonce` and `style_nonce`: " <> inspect(offenders)
+  end
+
+  test "the Leaf pattern matches what it is meant to" do
+    assert [_] = leaf_renders(~s(<.live_component\n  id="a"\n  module={Leaf}\n/>))
+    assert [_] = leaf_renders(~s(<.leaf_editor id="a" />))
+    assert [_] = leaf_renders(~s(<Leaf.leaf_editor id="a" />))
+    assert [] = leaf_renders(~s(<.live_component module={Other} id="a" />))
+    assert [] = leaf_renders(~s(<.live_component module={Other} />\n<p module={Leaf} />))
+
+    # A `>` inside a value does not end the tag.
+    assert [tag] =
+             leaf_renders(~s|<.live_component a={fn x -> %{y: x} end} b=">" module={Leaf} />|)
+
+    assert String.ends_with?(tag, "module={Leaf} />")
+  end
+
+  # A render with an inner block ends at its own `>`, whatever the elements inside carry.
+  test "only the render's own attributes count" do
+    nonces =
+      "script_nonce={PhoenixKitDashboards.Web.CSP.nonce(:script)} " <>
+        "style_nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}"
+
+    block = "<.live_component module={Leaf}>\n  <x #{nonces} />\n</.live_component>"
+
+    assert [tag] = leaf_renders(block)
+    refute both_nonces?(tag)
+    assert [tag] = leaf_renders("<.live_component module={Leaf} #{nonces}>x</.live_component>")
+    assert both_nonces?(tag)
+
+    # A different attribute on the same line cannot supply the editor's nonce.
+    misplaced = String.replace(nonces, "script_nonce={", "script_nonce={nil} other={")
+    refute both_nonces?("<.live_component module={Leaf} #{misplaced} />")
+  end
+
+  defp leaf_renders(source) do
+    for [tag | _] <- Regex.scan(@component_tag, source),
+        tag =~ "leaf_editor" or tag =~ ~r/\smodule=\{Leaf\}/,
+        do: tag
+  end
+
+  defp both_nonces?(tag) do
+    tag =~ ~r/\sscript_nonce=\{\s*PhoenixKitDashboards\.Web\.CSP\.nonce\(:script\)/ and
+      tag =~ ~r/\sstyle_nonce=\{\s*PhoenixKitDashboards\.Web\.CSP\.nonce\(:style\)/
   end
 
   # A view embedded with `live_render/3` is a process of its own and skips the live session's

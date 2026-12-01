@@ -14,7 +14,6 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   use PhoenixKitWeb, :html
   use Gettext, backend: PhoenixKitDashboards.Gettext
 
-  import Leaf, only: [leaf_editor: 1]
   import PhoenixKitDashboards.Web.Helpers, only: [translate_catalog: 1]
 
   alias Phoenix.LiveView.JS
@@ -1185,12 +1184,17 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
     ~H"""
     <div class="flex flex-col gap-1">
       <span class="text-sm font-medium">{translate_catalog(@field[:label]) || @field.key}</span>
-      <.leaf_editor
+      <%!-- `live_component`, not `<.leaf_editor>`: an older Leaf ignores
+      `style_nonce` here, while the function component warns about it. --%>
+      <.live_component
+        module={Leaf}
         id={settings_leaf_id(@field.key)}
         content={@value || ""}
         mode={editor_mode()}
         height="240px"
         debounce={400}
+        script_nonce={PhoenixKitDashboards.Web.CSP.nonce(:script) || ""}
+        style_nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}
       />
     </div>
     """
