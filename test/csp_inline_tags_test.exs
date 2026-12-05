@@ -36,7 +36,7 @@ defmodule PhoenixKitDashboards.CSPInlineTagsTest do
           do: "#{path}:#{number}"
 
     assert offenders == [],
-           "inline tags without a nonce (feature-detect `PhoenixKitWeb.CSP.nonce/1`, " <>
+           "inline tags without a nonce (use `PhoenixKitDashboards.Web.CSP.nonce/1`, " <>
              "see AGENTS.md):\n" <> Enum.join(offenders, "\n")
   end
 

@@ -51,16 +51,7 @@ defmodule PhoenixKitDashboards.Web.AdminHomeLiveTest do
     {:ok, _view, html} =
       mount_home(conn, user_fixture(), %{"phoenix_kit_csp_nonces" => %{"style" => "st-home-1"}})
 
-    assert html =~ "<style"
-
-    if Code.ensure_loaded?(PhoenixKitWeb.CSP) and
-         function_exported?(PhoenixKitWeb.CSP, :nonce, 1) do
-      assert html =~ ~s(<style nonce="st-home-1">)
-      refute html =~ "<style>"
-    else
-      # A core before 3.10.0 has no nonce support: the tags render as before.
-      assert html =~ "<style>"
-      refute html =~ "nonce="
-    end
+    assert html =~ ~s(<style nonce="st-home-1">)
+    refute html =~ "<style>"
   end
 end

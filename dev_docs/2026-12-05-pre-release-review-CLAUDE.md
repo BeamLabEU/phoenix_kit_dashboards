@@ -93,3 +93,15 @@ gain.
   `PhoenixKitWeb.CSP` / Leaf's `style_nonce`, skipped as designed.
 - `mix precommit` clean (dialyzer's 3 hits are the existing
   `.dialyzer_ignore.exs` entries).
+
+## Addendum — core floor raised to 3.10.0 (same day, at the maintainer's request)
+
+The requirement is now `>= 3.10.0 and < 4.0.0`. 3.10.0 is the first core with
+`PhoenixKitWeb.CSP`, so the feature detection discussed in the NITPICK above
+is gone: `Web.CSP` calls `PhoenixKitWeb.CSP.nonce/1` and `on_mount/4`
+directly (no `apply/3`), the embedded-view nonce tests assert the nonce
+unconditionally, and `builder_live_csp_test.exs` skips only on a Leaf without
+`style_nonce` — core 3.10.0 still admits Leaf back to 0.4.1, so the
+`<.live_component module={Leaf}>` form and that skip stay. The 3.5.0 floor
+verification above is superseded; `core_pin_conformance_test.exs` now rejects
+3.5.0–3.9.9.

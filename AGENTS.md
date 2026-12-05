@@ -11,7 +11,8 @@ provider returns from `phoenix_kit_widgets/0`; a dashboard is a user-owned 2D
 canvas of placed widget *instances*, persisted as a JSONB `layout` list, scoped
 personal / system / role.
 
-- **Depends on:** `phoenix_kit` `>= 3.5.0 and < 4.0.0` (Hex) and `db_connection >= 2.10.3`
+- **Depends on:** `phoenix_kit` `>= 3.10.0 and < 4.0.0` (Hex — 3.10.0 is the first core
+  with `PhoenixKitWeb.CSP`, which `Web.CSP` calls directly) and `db_connection >= 2.10.3`
   (Hex — a security floor for advisory EEF-CVE-2026-133555: db_connection arrives
   transitively via core's ecto_sql, whose `~> 2.9` alone still admits the vulnerable
   release, and a library's own lock never constrains the host, so the floor is a
@@ -189,9 +190,9 @@ Repo-local aliases:
 ### Content-Security-Policy
 
 - **The module's own tags and handlers.** An inline `<style>` / `<script>` takes
-  `nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}` (`:script`), which
-  feature-detects core's `PhoenixKitWeb.CSP` (absent at the core floor: `nil`,
-  no attribute); never call core's module directly. No inline event handlers
+  `nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}` (`:script`), which reads
+  core's `PhoenixKitWeb.CSP` (`nil` with no nonce configured: no attribute);
+  templates call this wrapper, never core's module directly. No inline event handlers
   (`onclick=` …): use a `phx-` binding or a hook in the bundle. A view on bare
   `Phoenix.LiveView` (the embedded `AdminHomeLive`, `ProjectDashboardLive`)
   needs `on_mount PhoenixKitDashboards.Web.CSP`, because `live_render/3` skips

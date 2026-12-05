@@ -28,8 +28,7 @@ defmodule PhoenixKitDashboards.Web.AdminHomeLive do
   use Gettext, backend: PhoenixKitDashboards.Gettext
 
   # An embedded view skips the live session's `on_mount`: the page's CSP nonces
-  # arrive in the embed session and are restored here (a no-op on a core
-  # without `PhoenixKitWeb.CSP`).
+  # arrive in the embed session and are restored here.
   on_mount(PhoenixKitDashboards.Web.CSP)
 
   import PhoenixKitDashboards.Web.SlotComponents

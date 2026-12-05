@@ -95,14 +95,16 @@ defmodule PhoenixKitDashboards.MixProject do
       # PhoenixKit provides the Module behaviour, Settings API, Repo helper, and
       # the ModuleRegistry we query to discover widget providers.
       #
-      # Floor 3.5.0, the minimum core every PhoenixKit module requires. It
-      # carries everything this module builds on:
-      # `Settings.update_setting_with_module/4`, `PhoenixKitWeb.Actor`,
-      # `PhoenixKit.Activity.log/3` and the `file_references/0` and
-      # `expected_schema/0` callbacks.
+      # Floor 3.10.0: the first core with `PhoenixKitWeb.CSP`, which
+      # `PhoenixKitDashboards.Web.CSP` calls directly for the pages'
+      # Content-Security-Policy nonces. It also carries everything else this
+      # module builds on: `Settings.update_setting_with_module/4`,
+      # `PhoenixKitWeb.Actor`, `PhoenixKit.Activity.log/3`,
+      # `PhoenixKitWeb.Users.Auth.assign_embedded_current_user/2` and the
+      # `file_references/0` and `expected_schema/0` callbacks.
       # Patch-precise floor in the compound form, so the ceiling stays open
       # through every core 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.5.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.10.0 and < 4.0.0"),
 
       # Security floor for advisory EEF-CVE-2026-133555. db_connection rides in
       # transitively (phoenix_kit -> ecto_sql -> `~> 2.9`), and that requirement

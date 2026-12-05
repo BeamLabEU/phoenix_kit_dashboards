@@ -10,22 +10,12 @@ defmodule PhoenixKitDashboards.Web.BuilderCSPTest do
   alias PhoenixKitDashboards.Dashboards
   alias PhoenixKitDashboards.Web.BuilderLive
 
-  # `PhoenixKitWeb.CSP` is newer than the module's core floor, and Leaf's
-  # `style_nonce` newer than what that floor admits: the test that needs them is
-  # skipped, visibly, where either is missing.
-  @compile {:no_warn_undefined, PhoenixKitWeb.CSP}
-  @core_csp? Code.ensure_loaded?(PhoenixKitWeb.CSP)
+  # Leaf's `style_nonce` (0.13.5) is newer than the oldest Leaf the core floor
+  # admits: the test that needs it is skipped, visibly, where it is missing.
   @leaf_style_nonce? :style_nonce in Enum.map(
                        Leaf.__components__().leaf_editor.attrs,
                        & &1.name
                      )
-  @missing Enum.filter(
-             [
-               !@core_csp? && "the installed core has no PhoenixKitWeb.CSP",
-               !@leaf_style_nonce? && "the installed Leaf has no style_nonce"
-             ],
-             & &1
-           )
 
   @editor "#pk-dash-set-body[phx-hook='Leaf']"
 
@@ -77,9 +67,9 @@ defmodule PhoenixKitDashboards.Web.BuilderCSPTest do
   end
 
   # Skips are per test, not module-level: the no-nonce test at the bottom is
-  # the backwards-compat check and must run on the floor versions too (an old
-  # core / old Leaf is exactly where it matters).
-  if @missing != [], do: @tag(skip: Enum.join(@missing, "; "))
+  # the backwards-compat check and must run on an old Leaf too (exactly where
+  # it matters).
+  if not @leaf_style_nonce?, do: @tag(skip: "the installed Leaf has no style_nonce")
 
   test "the editor carries the page's script and style nonces", %{conn: conn} do
     Application.put_env(:phoenix_kit, :csp_nonce_assign_key, %{
@@ -101,8 +91,6 @@ defmodule PhoenixKitDashboards.Web.BuilderCSPTest do
     assert view |> editor() |> LazyHTML.attribute("data-leaf-style") != []
     assert view |> editor() |> LazyHTML.attribute("style") == []
   end
-
-  if not @core_csp?, do: @tag(skip: "the installed core has no PhoenixKitWeb.CSP")
 
   test "the page restores the nonces with core's on_mount" do
     ids = Enum.map(BuilderLive.__live__().lifecycle.mount, & &1.id)
