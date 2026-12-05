@@ -27,7 +27,7 @@ and per system/role (shared).
 Add to your PhoenixKit host app's `mix.exs`:
 
 ```elixir
-{:phoenix_kit_dashboards, "~> 0.3"}
+{:phoenix_kit_dashboards, "~> 0.9"}
 ```
 
 Run `mix deps.get`, then apply migrations with `mix phoenix_kit.update`. The
