@@ -18,8 +18,8 @@ defmodule PhoenixKitDashboards.Web.CSP do
   form**: the function component `<.leaf_editor style_nonce={…}>` declares its attributes
   and warns on an older Leaf, which fails `--warnings-as-errors`.
 
-  Core gained `PhoenixKitWeb.CSP` after this module's core floor, so every call here is
-  feature-detected: on an older core `nonce/1` is `nil` (HEEx renders no attribute) and the
+  Core gained `PhoenixKitWeb.CSP` in 3.10.0, after this module's core floor (3.5.0), so every
+  call here is feature-detected: on an older core `nonce/1` is `nil` (HEEx renders no attribute) and the
   `on_mount` does nothing. Nothing else in this module calls `PhoenixKitWeb.CSP`.
 
   The views that other pages embed with `live_render/3` (`AdminHomeLive` in core's `/admin`,
@@ -52,7 +52,7 @@ defmodule PhoenixKitDashboards.Web.CSP do
     core(:on_mount, [:default, params, session, socket], {:cont, socket})
   end
 
-  # The one call into core: `apply/3`, because the published core has no such module and a
+  # The one call into core: `apply/3`, because a core before 3.10.0 has no such module and a
   # direct call would not pass the compiler there.
   defp core(function, args, default) do
     if Code.ensure_loaded?(@core) and function_exported?(@core, function, length(args)) do

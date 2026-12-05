@@ -224,7 +224,9 @@ Guarded by `test/csp_inline_tags_test.exs` (sources: inline tags, handlers, the
 bundle, both nonces on every Leaf render) and
 `test/web/builder_live_csp_test.exs` (the rendered editor with and without
 nonces, `BuilderLive`'s `on_mount`; what the installed core or Leaf lacks is
-reported as skipped).
+reported as skipped). The embedded views' `on_mount` is covered by the nonce
+tests in `test/web/admin_home_live_test.exs` and
+`test/web/project_dashboard_live_test.exs`.
 
 ### Landmines
 

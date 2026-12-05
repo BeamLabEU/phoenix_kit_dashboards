@@ -109,7 +109,7 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLiveTest do
         assert html =~ ~s(<style nonce="st-embed-1">)
         refute html =~ "<style>"
       else
-        # The published core has no nonce support: the tags render as before.
+        # A core before 3.10.0 has no nonce support: the tags render as before.
         assert html =~ "<style>"
         refute html =~ "nonce="
       end

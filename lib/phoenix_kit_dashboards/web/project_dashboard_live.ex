@@ -72,7 +72,6 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
   alias PhoenixKitDashboards.Schemas.Dashboard
   alias PhoenixKitDashboards.Web.Helpers
   alias PhoenixKitDashboards.Widget
-  alias PhoenixKitWeb.Users.Auth, as: WebAuth
 
   @refresh_tick_ms 1000
   @id_prefix "pk-projtab-"
@@ -94,7 +93,9 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
       # Kept so a placement change can re-decide without the hub re-mounting
       # us: the per-project pin still has to win, and it arrives only here.
       |> assign(:ext_config, session["config"])
-      |> assign_embed_identity(session)
+      # The on_mount hook never runs under live_render: the identity comes
+      # from the embed session, through core's canonical helper.
+      |> Helpers.assign_embed_identity(session)
       |> load_dashboard(session["config"])
 
     if connected?(socket) do
@@ -350,16 +351,6 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
   end
 
   # ── Mount helpers ─────────────────────────────────────────────────
-
-  # Reconstruct user + scope from the embed session (the on_mount hook never
-  # runs under live_render), through core's canonical helper.
-  defp assign_embed_identity(socket, session) do
-    if is_nil(socket.assigns[:phoenix_kit_current_scope]) do
-      WebAuth.assign_embedded_current_user(socket, session)
-    else
-      socket
-    end
-  end
 
   defp load_dashboard(socket, config) do
     {dashboard, state} =
