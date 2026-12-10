@@ -34,7 +34,8 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
   @impl true
   def mount(_params, _session, socket) do
     # Trail: Admin Panel / Dashboards / New dashboard, or
-    # / Dashboards / <dashboard> / Edit; title and crumbs land in handle_params.
+    # / Dashboards / <dashboard> (the name linking to its builder, the tab
+    # reading "Edit <dashboard>"); title and crumbs land in handle_params.
     {:ok,
      socket
      |> assign(:roles, list_roles())
@@ -69,8 +70,8 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
        socket
        |> assign(:dashboard, dashboard)
        |> assign(:placed_in, placed_in(dashboard))
-       |> assign(:page_crumbs, [%{label: dashboard.title, path: Paths.builder(dashboard.uuid)}])
-       |> assign(:page_title, gettext("Edit"))}
+       |> assign(:page_crumbs, [])
+       |> assign_edit_titles(dashboard)}
     else
       _ ->
         {:noreply,
@@ -78,6 +79,20 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
          |> put_flash(:error, gettext("Dashboard not found."))
          |> push_navigate(to: Paths.index())}
     end
+  end
+
+  defp assign_edit_titles(socket, dashboard) do
+    title = dashboard.title
+
+    name =
+      if is_binary(title) and String.trim(title) != "",
+        do: title,
+        else: gettext("Untitled Dashboard")
+
+    socket
+    |> assign(:page_title, gettext("Edit %{name}", name: name))
+    |> assign(:page_heading, name)
+    |> assign(:page_heading_path, Paths.builder(dashboard.uuid))
   end
 
   @impl true

@@ -103,6 +103,20 @@ defmodule PhoenixKitDashboards.Web.DashboardsLiveTest do
       assert_activity_logged("dashboard.updated", actor_uuid: user.uuid)
     end
 
+    test "the header names the dashboard, linking to its builder; the tab reads Edit <name>",
+         %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid, %{title: "Ops board"})
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}/edit")
+      assigns = :sys.get_state(view.pid).socket.assigns
+
+      assert assigns.page_title == "Edit Ops board"
+      assert assigns.page_heading == "Ops board"
+      assert assigns.page_heading_path == Paths.builder(dashboard.uuid)
+      assert assigns.page_crumbs == []
+    end
+
     test "someone else's personal dashboard is not editable", %{conn: conn} do
       {conn, _user} = sign_in(conn)
       other = user_fixture()
