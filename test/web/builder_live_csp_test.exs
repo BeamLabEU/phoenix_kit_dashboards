@@ -10,13 +10,6 @@ defmodule PhoenixKitDashboards.Web.BuilderCSPTest do
   alias PhoenixKitDashboards.Dashboards
   alias PhoenixKitDashboards.Web.BuilderLive
 
-  # Leaf's `style_nonce` (0.13.5) is newer than the oldest Leaf the core floor
-  # admits: the test that needs it is skipped, visibly, where it is missing.
-  @leaf_style_nonce? :style_nonce in Enum.map(
-                       Leaf.__components__().leaf_editor.attrs,
-                       & &1.name
-                     )
-
   @editor "#pk-dash-set-body[phx-hook='Leaf']"
 
   setup do
@@ -65,11 +58,6 @@ defmodule PhoenixKitDashboards.Web.BuilderCSPTest do
       {tag, LazyHTML.attribute(tags, "nonce")}
     end
   end
-
-  # Skips are per test, not module-level: the no-nonce test at the bottom is
-  # the backwards-compat check and must run on an old Leaf too (exactly where
-  # it matters).
-  if not @leaf_style_nonce?, do: @tag(skip: "the installed Leaf has no style_nonce")
 
   test "the editor carries the page's script and style nonces", %{conn: conn} do
     Application.put_env(:phoenix_kit, :csp_nonce_assign_key, %{

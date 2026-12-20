@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.10.0 - 2026-12-20
+
+### Changed
+
+- **Requires `phoenix_kit >= 3.13.0 and < 4.0.0`** (was `>= 3.10.0`). A host on core 3.10–3.12 updates core together with this release (`mix deps.update phoenix_kit`). The edit form now calls core's `PhoenixKitWeb.PageHeading`, and core's `leaf ~> 0.15` means the rich-text editor always honours the `style_nonce` it is given.
+- **The dashboard edit page names its dashboard** (#19). The browser tab reads "Edit <name>". The header shows the name, linking to the dashboard's builder, in place of the old `Dashboards / <name> / Edit` trail. Titles come from core's `PhoenixKitWeb.PageHeading.assign_edit/3`, so they are trimmed and translated the way every other PhoenixKit edit page is. A blank name reads "Untitled", although the form never saves one.
+- **The Note's rich-text editor has no HTML tab unless the site's editor mode is HTML.** This comes from Leaf 0.15, which core 3.12 and later require, not from this package. Leaf 0.15 also adds a slash menu and table controls.
+
+### Removed
+
+- The module's own `Edit %{name}` msgid. Core's catalogues translate it.
+
 ## 0.9.0 - 2026-12-05
 
 ### Changed

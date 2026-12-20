@@ -11,8 +11,9 @@ provider returns from `phoenix_kit_widgets/0`; a dashboard is a user-owned 2D
 canvas of placed widget *instances*, persisted as a JSONB `layout` list, scoped
 personal / system / role.
 
-- **Depends on:** `phoenix_kit` `>= 3.10.0 and < 4.0.0` (Hex — 3.10.0 is the first core
-  with `PhoenixKitWeb.CSP`, which `Web.CSP` calls directly) and `db_connection >= 2.10.3`
+- **Depends on:** `phoenix_kit` `>= 3.13.0 and < 4.0.0` (Hex — the edit form calls
+  core's `PhoenixKitWeb.PageHeading`, and core's `leaf ~> 0.15` guarantees the Leaf
+  `style_nonce`; `Web.CSP` calls core's `PhoenixKitWeb.CSP`, there since 3.10.0) and `db_connection >= 2.10.3`
   (Hex — a security floor for advisory EEF-CVE-2026-133555: db_connection arrives
   transitively via core's ecto_sql, whose `~> 2.9` alone still admits the vulnerable
   release, and a library's own lock never constrains the host, so the floor is a
@@ -207,12 +208,10 @@ Repo-local aliases:
   `script_nonce={PhoenixKitDashboards.Web.CSP.nonce(:script) || ""}` and
   `style_nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}`; every new Leaf
   render does the same.
-- **Render Leaf as `<.live_component module={Leaf}>`**, not `<.leaf_editor>`.
-  `style_nonce` is Leaf 0.13.5 and is not required (this module has no Leaf
-  requirement of its own, and core's floor admits older ones): through the live
-  component an older Leaf ignores it without a warning and puts `script_nonce`
-  on both tags, while the function component warns, which fails
-  `--warnings-as-errors`. With a style nonce Leaf also moves its `style`
+- **Render Leaf as `<.live_component module={Leaf}>`**, the one form the CSP
+  source test and the settings-id contract are written against. This module has
+  no Leaf requirement of its own; core's floor (3.13.0) requires `leaf ~> 0.15`,
+  so `style_nonce` (Leaf 0.13.5) is always honoured. With a style nonce Leaf also moves its `style`
   attributes aside for its hook to apply, so the `leaf.js` the page serves must
   match the Hex package.
 - **How the nonces get there.** The modal opens on an event, so Leaf is never in
@@ -224,8 +223,7 @@ Repo-local aliases:
 Guarded by `test/csp_inline_tags_test.exs` (sources: inline tags, handlers, the
 bundle, both nonces on every Leaf render) and
 `test/web/builder_live_csp_test.exs` (the rendered editor with and without
-nonces, `BuilderLive`'s `on_mount`; what the installed core or Leaf lacks is
-reported as skipped). The embedded views' `on_mount` is covered by the nonce
+nonces, `BuilderLive`'s `on_mount`). The embedded views' `on_mount` is covered by the nonce
 tests in `test/web/admin_home_live_test.exs` and
 `test/web/project_dashboard_live_test.exs`.
 

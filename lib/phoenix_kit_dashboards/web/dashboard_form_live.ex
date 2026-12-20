@@ -30,6 +30,7 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
   alias PhoenixKitDashboards.Placements
   alias PhoenixKitDashboards.Schemas.Dashboard
   alias PhoenixKitDashboards.Slot
+  alias PhoenixKitWeb.PageHeading
 
   @impl true
   def mount(_params, _session, socket) do
@@ -55,7 +56,6 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
          socket
          |> assign(:dashboard, nil)
          |> assign(:placed_in, [])
-         |> assign(:page_crumbs, [])
          |> assign(:page_title, gettext("New dashboard"))}
 
       :edit ->
@@ -70,8 +70,9 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
        socket
        |> assign(:dashboard, dashboard)
        |> assign(:placed_in, placed_in(dashboard))
-       |> assign(:page_crumbs, [])
-       |> assign_edit_titles(dashboard)}
+       # The tab reads "Edit <name>"; the header shows the name, linking to
+       # the builder (core's `page_heading`, cleared by core on each patch).
+       |> PageHeading.assign_edit(dashboard.title, path: Paths.builder(dashboard.uuid))}
     else
       _ ->
         {:noreply,
@@ -79,20 +80,6 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
          |> put_flash(:error, gettext("Dashboard not found."))
          |> push_navigate(to: Paths.index())}
     end
-  end
-
-  defp assign_edit_titles(socket, dashboard) do
-    title = dashboard.title
-
-    name =
-      if is_binary(title) and String.trim(title) != "",
-        do: title,
-        else: gettext("Untitled Dashboard")
-
-    socket
-    |> assign(:page_title, gettext("Edit %{name}", name: name))
-    |> assign(:page_heading, name)
-    |> assign(:page_heading_path, Paths.builder(dashboard.uuid))
   end
 
   @impl true

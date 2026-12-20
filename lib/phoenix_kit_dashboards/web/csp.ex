@@ -1,7 +1,7 @@
 defmodule PhoenixKitDashboards.Web.CSP do
   @moduledoc """
   The host's Content-Security-Policy nonces for the inline tags on this module's pages, read
-  from core's `PhoenixKitWeb.CSP` (core 3.10.0, this module's floor): the `<style>` tags this
+  from core's `PhoenixKitWeb.CSP` (core 3.10.0 and later): the `<style>` tags this
   module renders, and the `<style>` and `<script>` Leaf renders for a rich-text setting.
 
       <style nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}>
@@ -13,11 +13,10 @@ defmodule PhoenixKitDashboards.Web.CSP do
       />
 
   `script_nonce` is a string to Leaf, `""` for none; `style_nonce` is `nil` for none.
-  `style_nonce` is Leaf 0.13.5, and core 3.10.0 still admits older Leaf releases: through
-  `<.live_component module={Leaf}>` an older Leaf ignores it, without a warning, and puts
-  `script_nonce` on both tags. **Only through that form**: the function component
-  `<.leaf_editor style_nonce={…}>` declares its attributes and warns on an older Leaf, which
-  fails `--warnings-as-errors`.
+  `style_nonce` is Leaf 0.13.5; this module's core floor (3.13.0) requires `leaf ~> 0.15`,
+  so every Leaf it runs with honours both. Renders stay `<.live_component module={Leaf}>`,
+  the one form `test/csp_inline_tags_test.exs` and the builder's id contract are written
+  against.
 
   With no nonce configured on the host, `nonce/1` is `nil` and HEEx renders no attribute.
   Templates call this module rather than core's, so the one normalisation (an empty nonce

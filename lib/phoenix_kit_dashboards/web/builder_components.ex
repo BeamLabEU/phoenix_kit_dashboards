@@ -1184,8 +1184,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
     ~H"""
     <div class="flex flex-col gap-1">
       <span class="text-sm font-medium">{translate_catalog(@field[:label]) || @field.key}</span>
-      <%!-- `live_component`, not `<.leaf_editor>`: an older Leaf ignores
-      `style_nonce` here, while the function component warns about it. --%>
+      <%!-- Both nonces on every Leaf render: see `PhoenixKitDashboards.Web.CSP`. --%>
       <.live_component
         module={Leaf}
         id={settings_leaf_id(@field.key)}

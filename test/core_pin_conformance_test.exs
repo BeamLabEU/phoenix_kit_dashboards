@@ -14,27 +14,39 @@ defmodule PhoenixKitDashboards.CorePinConformanceTest do
   repo's own test run would notice, which is why the check is a test rather
   than a convention.
 
-  The requirement is `>= 3.10.0 and < 4.0.0`. The floor is the first core
-  with `PhoenixKitWeb.CSP`, which `PhoenixKitDashboards.Web.CSP` calls
-  directly for the Content-Security-Policy nonces; below it the package does
-  not compile. It also carries `Settings.update_setting_with_module/4` (which
+  The requirement is `>= 3.13.0 and < 4.0.0`. The floor is the first core
+  this module is verified against with `PhoenixKitWeb.PageHeading` (the edit
+  form's header) and `leaf ~> 0.15` (Leaf's `style_nonce` is always there).
+  Since 3.10.0 core also has `PhoenixKitWeb.CSP`, which
+  `PhoenixKitDashboards.Web.CSP` calls directly for the Content-Security-Policy
+  nonces, and it carries `Settings.update_setting_with_module/4` (which
   `Placements.write/3` calls), `PhoenixKitWeb.Actor`, `Activity.log/3` and the
   `file_references/0` and `expected_schema/0` callbacks. The ceiling is open
   through every core 3.x.
 
   ## Raising the floor again
 
-  Whenever this module starts calling a core function newer than 3.10.0, move
+  Whenever this module starts calling a core function newer than 3.13.0, move
   BOTH the `mix.exs` requirement and `@floor` here, and add the version below
   it to `@must_reject`. A floor that lags the API is invisible to every other
   gate in the repo, because the suite runs against the latest core.
   """
 
-  @floor "3.10.0"
-  @must_admit ["3.10.0", "3.10.1", "3.11.0", "3.99.9"]
-  @must_reject ["1.7.236", "2.0.0", "2.65.0", "3.0.0", "3.5.0", "3.9.0", "3.9.9", "4.0.0"]
+  @floor "3.13.0"
+  @must_admit ["3.13.0", "3.13.1", "3.14.0", "3.99.9"]
+  @must_reject [
+    "1.7.236",
+    "2.0.0",
+    "2.65.0",
+    "3.0.0",
+    "3.10.0",
+    "3.11.0",
+    "3.12.0",
+    "3.12.9",
+    "4.0.0"
+  ]
 
-  test "the :phoenix_kit requirement admits every core >= 3.10.0 minor and nothing else" do
+  test "the :phoenix_kit requirement admits every core >= 3.13.0 minor and nothing else" do
     requirement = core_requirement()
 
     assert match?({:ok, _parsed}, Version.parse_requirement(requirement)),
@@ -45,7 +57,7 @@ defmodule PhoenixKitDashboards.CorePinConformanceTest do
              "`:phoenix_kit` requirement #{inspect(requirement)} rejects core #{version}. " <>
                "A pin that excludes a core minor at or above the floor breaks " <>
                "`mix deps.get` for every host running this module alongside that " <>
-               "core. Keep the floor patch-precise and the ceiling open (`>= 3.10.0 and < 4.0.0`)."
+               "core. Keep the floor patch-precise and the ceiling open (`>= 3.13.0 and < 4.0.0`)."
     end
 
     for version <- @must_reject do
