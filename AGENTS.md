@@ -508,8 +508,9 @@ by `DataCase`/`LiveCase`, needs PostgreSQL). Without a database the integration
 tag is excluded and the unit tests still run.
 
 Test database `phoenix_kit_dashboards_test` (`mix test.setup` creates it).
-`test/test_helper.exs` requires the `test/support` files explicitly, checks the
-database with one classified connection attempt through core's
+`test/support` is compiled by Mix (`elixirc_paths(:test)`), so
+`test/test_helper.exs` requires none of it. The helper checks the database with
+one classified connection attempt through core's
 `PhoenixKit.TestSupport.PostgresPreflight` (the repo's own credentials and
 transport; it prints the reason when it fails), builds the schema with
 `PhoenixKit.Migration.ensure_current/2` followed by this module's own

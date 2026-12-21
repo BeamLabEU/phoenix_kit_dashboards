@@ -74,13 +74,13 @@ msgstr ""
 msgid "Built-in"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:319
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:311
 #, elixir-autogen, elixir-format
 msgid "By role"
 msgstr ""
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1152
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:348
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:340
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr ""
@@ -150,7 +150,7 @@ msgstr ""
 msgid "Could not update dashboard."
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:354
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:346
 #, elixir-autogen, elixir-format
 msgid "Create"
 msgstr ""
@@ -200,7 +200,6 @@ msgid "Dashboard not found."
 msgstr ""
 
 #: lib/phoenix_kit_dashboards/web/builder_live.ex:1054
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:271
 #, elixir-autogen, elixir-format
 msgid "Dashboard settings"
 msgstr ""
@@ -282,7 +281,7 @@ msgstr ""
 msgid "Fit this screen"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:307
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:299
 #, elixir-autogen, elixir-format
 msgid "Fixed once the dashboard is created."
 msgstr ""
@@ -331,8 +330,8 @@ msgstr ""
 msgid "Layout settings"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:292
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:301
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:284
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:293
 #, elixir-autogen, elixir-format
 msgid "Layout type"
 msgstr ""
@@ -354,12 +353,11 @@ msgid "New Dashboard"
 msgstr ""
 
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:59
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:272
 #, elixir-autogen, elixir-format
 msgid "New dashboard"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:284
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:276
 #, elixir-autogen, elixir-format
 msgid "New dashboard title"
 msgstr ""
@@ -394,7 +392,7 @@ msgstr ""
 msgid "Open in Dashboards"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:316
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:308
 #, elixir-autogen, elixir-format
 msgid "Personal"
 msgstr ""
@@ -435,7 +433,7 @@ msgstr ""
 msgid "Resize this layout's grid to match the screen you're viewing on"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:341
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:333
 #: lib/phoenix_kit_dashboards/web/places_live.ex:399
 #, elixir-autogen, elixir-format
 msgid "Role"
@@ -452,13 +450,13 @@ msgid "Rows"
 msgstr ""
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1160
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:353
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:345
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr ""
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1157
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:350
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:342
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr ""
@@ -478,7 +476,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:317
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:309
 #, elixir-autogen, elixir-format
 msgid "Shared"
 msgstr ""
@@ -553,7 +551,7 @@ msgstr ""
 msgid "Tip: drag the widget by its grip to any cell; drag the bottom-right corner to resize."
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:283
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:275
 #: lib/phoenix_kit_dashboards/widgets.ex:26
 #, elixir-autogen, elixir-format
 msgid "Title"
@@ -576,7 +574,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:313
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:305
 #, elixir-autogen, elixir-format
 msgid "Visibility"
 msgstr ""
@@ -986,12 +984,12 @@ msgstr ""
 msgid "%{place}: its dashboard is no longer shared, so nothing is shown."
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:329
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:321
 #, elixir-autogen, elixir-format
 msgid "Only shared dashboards can be shown in a place. A personal one is yours alone."
 msgstr ""
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:333
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:325
 #, elixir-autogen, elixir-format
 msgid "This dashboard is shown in %{places}. Making it personal removes it from there."
 msgstr ""

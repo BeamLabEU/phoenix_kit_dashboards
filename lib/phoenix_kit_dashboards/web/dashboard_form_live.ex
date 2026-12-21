@@ -261,18 +261,10 @@ defmodule PhoenixKitDashboards.Web.DashboardFormLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex flex-col mx-auto max-w-xl px-4 py-6 gap-6">
-      <div class="flex items-center gap-3">
-        <.link navigate={Paths.index()} class="btn btn-ghost btn-sm btn-square">
-          <.icon name="hero-arrow-left" class="w-4 h-4" />
-        </.link>
-        <h1 class="text-2xl font-semibold">
-          {if @dashboard,
-            do: gettext("Dashboard settings"),
-            else: gettext("New dashboard")}
-        </h1>
-      </div>
-
+    <%!-- Same page container as every other admin page here, and no in-page
+    <h1> or back arrow: the admin header shows the title and links to the
+    library (workspace canon, see DashboardsLive). --%>
+    <div class="flex flex-col mx-auto max-w-5xl px-4 py-6 gap-6">
       <div class="card bg-base-100 shadow-xl">
         <div class="card-body">
           <form id="dashboard-form" phx-submit="save" class="flex flex-col gap-4">

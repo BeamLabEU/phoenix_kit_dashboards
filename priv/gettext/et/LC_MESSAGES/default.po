@@ -74,13 +74,13 @@ msgstr "Too esiplaanile"
 msgid "Built-in"
 msgstr "Sisseehitatud"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:319
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:311
 #, elixir-autogen, elixir-format
 msgid "By role"
 msgstr "Rolli järgi"
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1152
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:348
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:340
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "Tühista"
@@ -150,7 +150,7 @@ msgstr "Töölaua kustutamine ebaõnnestus."
 msgid "Could not update dashboard."
 msgstr "Töölaua uuendamine ebaõnnestus."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:354
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:346
 #, elixir-autogen, elixir-format
 msgid "Create"
 msgstr "Loo"
@@ -200,7 +200,6 @@ msgid "Dashboard not found."
 msgstr "Töölauda ei leitud."
 
 #: lib/phoenix_kit_dashboards/web/builder_live.ex:1054
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:271
 #, elixir-autogen, elixir-format
 msgid "Dashboard settings"
 msgstr "Töölaua seaded"
@@ -282,7 +281,7 @@ msgstr "Tühi märkus — teksti lisamiseks ava seaded."
 msgid "Fit this screen"
 msgstr "Sobita ekraaniga"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:307
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:299
 #, elixir-autogen, elixir-format
 msgid "Fixed once the dashboard is created."
 msgstr "Fikseeritud pärast töölaua loomist."
@@ -331,8 +330,8 @@ msgstr "Silt"
 msgid "Layout settings"
 msgstr "Paigutuse seaded"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:292
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:301
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:284
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:293
 #, elixir-autogen, elixir-format
 msgid "Layout type"
 msgstr "Paigutuse tüüp"
@@ -354,12 +353,11 @@ msgid "New Dashboard"
 msgstr "Uus töölaud"
 
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:59
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:272
 #, elixir-autogen, elixir-format
 msgid "New dashboard"
 msgstr "Uus töölaud"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:284
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:276
 #, elixir-autogen, elixir-format
 msgid "New dashboard title"
 msgstr "Uue töölaua pealkiri"
@@ -394,7 +392,7 @@ msgstr "Ava"
 msgid "Open in Dashboards"
 msgstr "Ava Töölaudades"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:316
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:308
 #, elixir-autogen, elixir-format
 msgid "Personal"
 msgstr "Isiklik"
@@ -435,7 +433,7 @@ msgstr "Nimeta ümber"
 msgid "Resize this layout's grid to match the screen you're viewing on"
 msgstr "Muuda selle paigutuse ruudustiku suurus vastavaks su ekraanile"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:341
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:333
 #: lib/phoenix_kit_dashboards/web/places_live.ex:399
 #, elixir-autogen, elixir-format
 msgid "Role"
@@ -452,13 +450,13 @@ msgid "Rows"
 msgstr "Read"
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1160
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:353
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:345
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Salvesta"
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1157
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:350
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:342
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr "Salvestamine…"
@@ -478,7 +476,7 @@ msgstr "Saada tahaplaanile"
 msgid "Settings"
 msgstr "Seaded"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:317
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:309
 #, elixir-autogen, elixir-format
 msgid "Shared"
 msgstr "Jagatud"
@@ -553,7 +551,7 @@ msgstr "Vihje: lohista suuruse muutmiseks paremat alanurka."
 msgid "Tip: drag the widget by its grip to any cell; drag the bottom-right corner to resize."
 msgstr "Vihje: lohista vidinat käepideme abil suvalisse lahtrisse; suuruse muutmiseks lohista paremat alanurka."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:283
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:275
 #: lib/phoenix_kit_dashboards/widgets.ex:26
 #, elixir-autogen, elixir-format
 msgid "Title"
@@ -576,7 +574,7 @@ msgstr "Nimetu töölaud"
 msgid "View"
 msgstr "Vaade"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:313
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:305
 #, elixir-autogen, elixir-format
 msgid "Visibility"
 msgstr "Nähtavus"
@@ -986,12 +984,12 @@ msgstr "Sul pole veel ühtegi töölauda"
 msgid "%{place}: its dashboard is no longer shared, so nothing is shown."
 msgstr "%{place}: selle töölaud ei ole enam jagatud, seega midagi ei kuvata."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:329
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:321
 #, elixir-autogen, elixir-format
 msgid "Only shared dashboards can be shown in a place. A personal one is yours alone."
 msgstr "Kohas saab kuvada ainult jagatud töölaudu. Isiklik töölaud on ainult sinu oma."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:333
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:325
 #, elixir-autogen, elixir-format
 msgid "This dashboard is shown in %{places}. Making it personal removes it from there."
 msgstr "Seda töölauda kuvatakse: %{places}. Isiklikuks muutmine eemaldab selle sealt."

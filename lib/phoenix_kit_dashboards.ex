@@ -103,7 +103,7 @@ defmodule PhoenixKitDashboards do
 
   @doc """
   The manifest of this module's tables, for `mix phoenix_kit.repair` and
-  `mix phoenix_kit.doctor`; see `PhoenixKitDashboards.ExpectedSchema`.
+  `mix phoenix_kit.doctor`, generated from `PhoenixKitDashboards.Migrations`.
   """
   @impl PhoenixKit.Module
   def expected_schema, do: PhoenixKitDashboards.ExpectedSchema

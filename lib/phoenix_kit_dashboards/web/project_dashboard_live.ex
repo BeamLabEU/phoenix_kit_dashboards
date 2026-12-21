@@ -35,8 +35,8 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
   the personal tier is a board its owner is entitled to see. Widget
   bodies still gate per-viewer: the embed identity is reconstructed from
   `current_user_uuid` and each widget re-checks
-  `Registry.visible_for_scope?/2`, so a viewer without a module's
-  permission sees that widget's placeholder, exactly like the builder.
+  `PhoenixKitDashboards.Registry.visible_for_scope?/2`, so a viewer without a
+  module's permission sees that widget's placeholder, exactly like the builder.
 
   ## What renders
 

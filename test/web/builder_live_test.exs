@@ -814,13 +814,9 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       dashboard = fixture_dashboard(user.uuid)
       {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
 
-      html =
-        ExUnit.CaptureLog.capture_log(fn ->
-          send(self(), {:html, render_click(view, "add_widget", %{"key" => "gated.test"})})
-        end)
+      html = render_click(view, "add_widget", %{"key" => "gated.test"})
 
-      assert_received {:html, rendered}
-      assert rendered =~ "not available" or html != ""
+      assert html =~ "This widget is not available to you."
       assert Dashboards.get(dashboard.uuid).layout == []
     end
 

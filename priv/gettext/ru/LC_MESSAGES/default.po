@@ -75,13 +75,13 @@ msgstr "Переместить на передний план"
 msgid "Built-in"
 msgstr "Встроенные"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:319
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:311
 #, elixir-autogen, elixir-format
 msgid "By role"
 msgstr "По роли"
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1152
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:348
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:340
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "Отмена"
@@ -151,7 +151,7 @@ msgstr "Не удалось удалить дашборд."
 msgid "Could not update dashboard."
 msgstr "Не удалось обновить дашборд."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:354
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:346
 #, elixir-autogen, elixir-format
 msgid "Create"
 msgstr "Создать"
@@ -201,7 +201,6 @@ msgid "Dashboard not found."
 msgstr "Дашборд не найден."
 
 #: lib/phoenix_kit_dashboards/web/builder_live.ex:1054
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:271
 #, elixir-autogen, elixir-format
 msgid "Dashboard settings"
 msgstr "Настройки дашборда"
@@ -283,7 +282,7 @@ msgstr "Пустая заметка — откройте настройки, ч�
 msgid "Fit this screen"
 msgstr "Подогнать под экран"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:307
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:299
 #, elixir-autogen, elixir-format
 msgid "Fixed once the dashboard is created."
 msgstr "Фиксируется после создания дашборда."
@@ -332,8 +331,8 @@ msgstr "Метка"
 msgid "Layout settings"
 msgstr "Настройки раскладки"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:292
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:301
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:284
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:293
 #, elixir-autogen, elixir-format
 msgid "Layout type"
 msgstr "Тип раскладки"
@@ -355,12 +354,11 @@ msgid "New Dashboard"
 msgstr "Новый дашборд"
 
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:59
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:272
 #, elixir-autogen, elixir-format
 msgid "New dashboard"
 msgstr "Новый дашборд"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:284
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:276
 #, elixir-autogen, elixir-format
 msgid "New dashboard title"
 msgstr "Название нового дашборда"
@@ -395,7 +393,7 @@ msgstr "Открыть"
 msgid "Open in Dashboards"
 msgstr "Открыть в разделе «Дашборды»"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:316
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:308
 #, elixir-autogen, elixir-format
 msgid "Personal"
 msgstr "Личный"
@@ -436,7 +434,7 @@ msgstr "Переименовать"
 msgid "Resize this layout's grid to match the screen you're viewing on"
 msgstr "Подогнать сетку этой раскладки под ваш экран"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:341
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:333
 #: lib/phoenix_kit_dashboards/web/places_live.ex:399
 #, elixir-autogen, elixir-format
 msgid "Role"
@@ -453,13 +451,13 @@ msgid "Rows"
 msgstr "Строки"
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1160
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:353
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:345
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Сохранить"
 
 #: lib/phoenix_kit_dashboards/web/builder_components.ex:1157
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:350
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:342
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr "Сохранение…"
@@ -479,7 +477,7 @@ msgstr "Переместить на задний план"
 msgid "Settings"
 msgstr "Настройки"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:317
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:309
 #, elixir-autogen, elixir-format
 msgid "Shared"
 msgstr "Общий"
@@ -554,7 +552,7 @@ msgstr "Совет: перетащите правый нижний угол дл
 msgid "Tip: drag the widget by its grip to any cell; drag the bottom-right corner to resize."
 msgstr "Совет: перетащите виджет за ручку в любую ячейку; для изменения размера перетащите правый нижний угол."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:283
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:275
 #: lib/phoenix_kit_dashboards/widgets.ex:26
 #, elixir-autogen, elixir-format
 msgid "Title"
@@ -577,7 +575,7 @@ msgstr "Дашборд без названия"
 msgid "View"
 msgstr "Вид"
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:313
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:305
 #, elixir-autogen, elixir-format
 msgid "Visibility"
 msgstr "Видимость"
@@ -987,12 +985,12 @@ msgstr "У вас пока нет панелей"
 msgid "%{place}: its dashboard is no longer shared, so nothing is shown."
 msgstr "%{place}: его панель больше не является общей, поэтому ничего не показывается."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:329
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:321
 #, elixir-autogen, elixir-format
 msgid "Only shared dashboards can be shown in a place. A personal one is yours alone."
 msgstr "В месте можно показывать только общие панели. Личная панель доступна только вам."
 
-#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:333
+#: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:325
 #, elixir-autogen, elixir-format
 msgid "This dashboard is shown in %{places}. Making it personal removes it from there."
 msgstr "Эта панель показывается: %{places}. Если сделать её личной, она оттуда исчезнет."

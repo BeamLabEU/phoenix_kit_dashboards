@@ -117,6 +117,19 @@ defmodule PhoenixKitDashboards.Web.DashboardsLiveTest do
       assert assigns.page_crumbs == []
     end
 
+    test "the new and edit pages carry no in-page heading: the admin header has the title",
+         %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+
+      for path <- ["new", "#{dashboard.uuid}/edit"] do
+        {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{path}")
+
+        assert has_element?(view, "#dashboard-form")
+        refute has_element?(view, "h1")
+      end
+    end
+
     test "someone else's personal dashboard is not editable", %{conn: conn} do
       {conn, _user} = sign_in(conn)
       other = user_fixture()
