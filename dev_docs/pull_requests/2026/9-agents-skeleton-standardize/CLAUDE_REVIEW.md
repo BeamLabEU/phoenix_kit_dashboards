@@ -3,7 +3,7 @@
 - **Author:** mdon
 - **Merged as:** `ce69c0c`
 - **Reviewer:** Claude (post-merge, reviewed 2026-10-14)
-- **Files:** `AGENTS.md` (rewrite), `CLAUDE.md` (symlink), `dev_docs/guides/layout-model.md` (new),
+- **Files:** `AGENTS.md` (rewrite), `CLAUDE.md` (symlink), `dev_docs/guides/2026-09-08-layout-model.md` (new),
   `test/test_helper.exs`.
 
 ## Summary

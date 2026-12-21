@@ -1,7 +1,7 @@
 # CLAUDE_REVIEW — PR #4 (code review resolution + C14 sweep)
 
 This PR already carried two review rounds before merge (documented in
-`dev_docs/2026-07-16-code-review.md` / `-FOLLOWUP.md`): the original 15-finding
+`dev_docs/reviews/2026-07-16-library-code-review/` (`REVIEW.md` / `FOLLOW_UP.md`)): the original 15-finding
 review, and a multi-AI (Codex/Grok/ZAI) re-review that caught a `Grid.compact`/`pack`
 regression. This is **round 3** — an independent post-merge pass, run as four parallel
 lenses (geometry/math, context/permission layer, LiveView extraction, gettext/widgets),

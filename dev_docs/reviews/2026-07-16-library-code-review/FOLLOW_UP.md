@@ -1,6 +1,6 @@
 # Follow-up — 2026-07-16 code review (phoenix_kit_dashboards)
 
-Response to `dev_docs/2026-07-16-code-review.md`. Per-finding resolution below.
+Response to `dev_docs/reviews/2026-07-16-library-code-review/REVIEW.md`. Per-finding resolution below.
 Verification at the bottom.
 
 Baseline before this work: **212 tests, 0 failures** (full suite with a local

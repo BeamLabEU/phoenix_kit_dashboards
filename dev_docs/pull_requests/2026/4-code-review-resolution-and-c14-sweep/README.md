@@ -8,8 +8,8 @@
 
 ## Goal
 
-Resolve all 15 findings from the 2026-07-16 code review (`dev_docs/2026-07-16-code-review.md`),
-documented finding-by-finding in `dev_docs/2026-07-16-code-review-FOLLOWUP.md`. Two extra
+Resolve all 15 findings from the 2026-07-16 code review (`dev_docs/reviews/2026-07-16-library-code-review/REVIEW.md`),
+documented finding-by-finding in `dev_docs/reviews/2026-07-16-library-code-review/FOLLOW_UP.md`. Two extra
 rounds fed the same PR before merge: a multi-AI (Codex/Grok/ZAI) re-review that caught a
 `Grid.compact`/`pack` regression, and a C14 stale-reference quality sweep.
 
@@ -54,7 +54,7 @@ No schema or API-shape changes; this PR is refactor + bug fixes, described as be
 
 ## Related
 
-- Prior round 1/2 review docs (not in this directory's convention): `dev_docs/2026-07-16-code-review.md`,
-  `dev_docs/2026-07-16-code-review-FOLLOWUP.md`
+- Prior round 1/2 review docs (filed under `dev_docs/reviews/`, not under a PR): `dev_docs/reviews/2026-07-16-library-code-review/REVIEW.md`,
+  `dev_docs/reviews/2026-07-16-library-code-review/FOLLOW_UP.md`
 - Previous PR doc: [#3](/dev_docs/pull_requests/2026/3-screenful-lattice-and-live-sync)
 - Round-3 findings: [CLAUDE_REVIEW.md](./CLAUDE_REVIEW.md)

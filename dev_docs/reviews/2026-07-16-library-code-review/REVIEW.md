@@ -1,5 +1,9 @@
 # Code Review — phoenix_kit_dashboards (general library pass)
 
+> Moved here from `dev_docs/2026-07-16-code-review.md` on 2026-12-21. The
+> reviewing agent was not recorded, so the file is `REVIEW.md`, not
+> `{AGENT}_REVIEW.md`.
+
 **Date**: 2026-07-16
 **Scope**: Whole library at `7bf668a` (post-0.2.0), incl. recent PR #3 (screenful lattice + live sync) and the two hardening sweeps (`e4b99a1`, `9c8249b`).
 **Method**: Two read-only exploration passes + manual verification of every bug-class claim against the source. `mix credo --strict` and `mix test` run locally.
