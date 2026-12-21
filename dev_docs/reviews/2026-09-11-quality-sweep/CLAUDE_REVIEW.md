@@ -1,4 +1,8 @@
-# Quality sweep — PR #10 (placement slots)
+# Quality sweep — 2026-09-11 (run on PR #10, placement slots)
+
+> Moved here from `dev_docs/pull_requests/2026/10-dashboard-placement-slots/QUALITY_SWEEP.md`
+> on 2026-12-21: the sweep covers the whole library and the open PR folders
+> (#1, #3, #4, #5, #7), not PR #10 alone. Its fixes landed in PR #10.
 
 Run 2026-09-11 against the playbook in
 `Elixir/dev_docs/quality_sweep.md`. Phase 1 (PR catch-up) and Phase 2

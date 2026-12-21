@@ -1,7 +1,8 @@
 # FOLLOW_UP — PR #7: Per-module Gettext i18n (en/et/ru), and PR #8
 
 Triaged 2026-09-11 against current `main`. Reviewer: Claude
-(`CLAUDE_REVIEW.md`, which covers PR #7 and PR #8 in one file).
+(`CLAUDE_REVIEW.md`; its PR #8 half is now
+`../8-shared-test-db-env/CLAUDE_REVIEW_2026-08-12.md`).
 
 ## No findings
 

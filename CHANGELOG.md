@@ -166,7 +166,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 Found and fixed during this PR's own pre-merge quality sweep (see
-`dev_docs/pull_requests/2026/10-dashboard-placement-slots/QUALITY_SWEEP.md`):
+`dev_docs/reviews/2026-09-11-quality-sweep/CLAUDE_REVIEW.md`):
 
 - The dashboard settings page could re-own a **role** dashboard: it
   gated on `manageable_by?/2`, which only restricts personal boards, so

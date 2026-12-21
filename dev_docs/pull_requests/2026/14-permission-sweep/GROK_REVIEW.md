@@ -1,5 +1,9 @@
 # PR #14 — permission sweep: review record
 
+> The findings are Grok's (both rounds), so this file is `GROK_REVIEW.md`
+> (renamed from `CLAUDE_REVIEW.md` on 2026-12-21). It was written down by the
+> PR author, and Claude checked each finding against the code before it was fixed.
+
 **Author:** Max Don (with Claude)
 **Reviewers:** grok (both rounds); findings checked against the code by Claude before fixing
 **Verdict:** every confirmed finding fixed in this PR, each with a test that fails when the fix is reverted.

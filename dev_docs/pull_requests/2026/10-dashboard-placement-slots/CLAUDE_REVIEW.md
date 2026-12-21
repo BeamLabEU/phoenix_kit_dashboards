@@ -5,7 +5,7 @@
 **Author**: @mdon
 **Verdict**: the placement-slots feature (slots, placements, binds, the
 Places/Slot/AdminHome LiveViews) is sound. This PR shipped with its own
-internal `QUALITY_SWEEP.md`, which already found and fixed 7 real bugs
+internal quality sweep (`dev_docs/reviews/2026-09-11-quality-sweep/CLAUDE_REVIEW.md`), which already found and fixed 7 real bugs
 (core version floor, role-dashboard re-ownership, unvalidated `role_uuid`,
 a placement-write permission bypass, a cross-re-point subscription leak, a
 missing off-router locale, one wording nitpick) before merge. This review
