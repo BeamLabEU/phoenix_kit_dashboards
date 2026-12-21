@@ -26,8 +26,9 @@ precedent.
 - `PhoenixKitWeb.PageHeading` (`assign_edit/3`, `display_name/1`) and the
   admin header's `page_heading` / `page_heading_path` rendering first appear in
   core 3.12.0 (core CHANGELOG 3.12.0, "Edit pages show the record name in the
-  header"). The form now calls `PageHeading` directly, so the package does not
-  compile against a core older than 3.12.
+  header"). The form now calls `PageHeading` directly, so on a core older than
+  3.12 the edit page would crash at runtime. Compilation only warns about the
+  missing module (an error under `--warnings-as-errors`).
 - The user asked for 3.13.0. It is also the only core this release is tested
   against: the lock holds exactly `phoenix_kit 3.13.0`, so floor = tested.
 - Core 3.13.0 requires `leaf ~> 0.15` (`deps/phoenix_kit/mix.exs`), so Leaf's
@@ -99,7 +100,11 @@ precedent.
   not started, and the test helper does not start it. No test fails because
   of them. I did not check whether they were also present under core 3.10.
 
-## Verification (run on the release commit's tree)
+## Verification
+
+The full suite and `mix precommit` ran just before the version, CHANGELOG and
+README edits. After those edits I reran only 61 targeted tests and the format
+check. `VIBE_REVIEW.md` reran the full suite and the gate on the committed tree.
 
 | Check | Result |
 |---|---|
@@ -127,8 +132,8 @@ mix test && mix precommit
 Useful counter-checks:
 
 - **The floor is not too low.** Point `PHOENIX_KIT_PATH` at a 3.11.x checkout
-  in a scratch copy. The package should fail to compile on
-  `PhoenixKitWeb.PageHeading`. (I did not run this.)
+  in a scratch copy. `mix compile --warnings-as-errors` should fail on
+  `PhoenixKitWeb.PageHeading`; a plain compile only warns. (I did not run this.)
 - **No feature detection for core APIs is left behind.** Run
   `grep -rn "ensure_loaded\|function_exported" lib`. Every hit should probe a
   duck-typed provider or widget module, or core's `Migrations.Helpers` (on
