@@ -4,16 +4,16 @@ Customizable dashboards for [PhoenixKit](https://github.com/BeamLabEU/phoenix_ki
 
 Compose dashboard pages from **widgets** contributed by any PhoenixKit module.
 A widget is a self-contained `Phoenix.LiveComponent`; a grid dashboard is an
-ordered set of **user-defined layouts** (e.g. "Desktop", "Wall TV",
-"Portrait door screen") — each a named `cols × rows` grid on a 25px square
-cell lattice representing **exactly one screenful** (nothing scrolls),
-managed from a tab strip in the builder (add copies the active layout;
-rename/delete inline; a "Fit screen" button sizes a layout to the current
-display). Widgets anchor at explicit cells (gaps allowed, no overlap); the
-canvas scales to the viewing pane — stretching to fill when the shapes
-roughly match, otherwise shown as a centered letterboxed artboard — and
-widget content self-fits via container queries, so a layout designed for a
-wall TV stays intact (just smaller) on a phone. A dashboard opens instantly
+ordered set of **user-defined layouts** (e.g. "Desktop", "Wall TV") —
+each a named grid whose columns divide the board's width while every row is
+a real 25px, so the board **fills the page's width and grows downward** (the
+page scrolls; nothing shrinks). Layouts are managed from a tab strip in the
+builder (add copies the active layout; rename/delete inline). Widgets anchor
+at explicit cells and never overlap; dropping, adding or resizing a widget
+onto others **pushes them down, and everything floats up** (no holes), with
+the drag preview showing exactly the layout the drop stores. Below a phone
+width the board becomes one column in reading order. Widget content
+self-fits via container queries. A dashboard opens instantly
 on its first layout — or a specific one via the `?layout=<id>` deep link
 (handy for wall displays). A second dashboard type is a **pixel canvas** (exact-px placement,
 deliberate overlap via z-order). The grid is **server-rendered**
@@ -100,7 +100,7 @@ def phoenix_kit_widgets do
       icon: "hero-envelope",
       module_key: "emails",                # gates visibility by enablement + permission
       component: PhoenixKitEmails.Widgets.DeliverabilityLive,  # a Phoenix.LiveComponent
-      # Lattice units (25px nominal square cells; a screenful is e.g. 64×36).
+      # Lattice units: w in columns of the layout (64 by default), h in 25px rows.
       default_size: %{w: 16, h: 8},
       min_size: %{w: 8, h: 4},
       settings_schema: [
@@ -153,8 +153,9 @@ changing the config at runtime.
 
 In place: the provider contract (**view variants + size-awareness + live
 `refresh_interval`**), discovery, persistence, the Phoenix-first server-rendered
-grid with **two layout modes** — responsive **grid**/flow (drag-reorder via core
-`SortableGrid`, resize snaps to cells) and a **free pixel canvas** (drag + resize
+grid with **two layout modes** — a **grid** that fills the page's width (explicit
+cells, push-and-compact drag via the module's own `DashboardGridDrag`, resize snaps
+to cells and pushes its neighbours) and a **free pixel canvas** (drag + resize
 anywhere, exact px, no snapping, zoom to fit) — **corner-drag resize** (pixel-smooth;
 size inputs in the Settings modal as the no-hook fallback), **personal / shared / by-role authoring +
 per-user cloning**, **live refresh** (host `send_update` loop; the Clock ticks and

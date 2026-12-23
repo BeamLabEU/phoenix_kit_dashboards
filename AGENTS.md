@@ -24,9 +24,9 @@ personal / system / role.
   `phoenix_kit_projects` additionally consumes the duck-typed
   `phoenix_kit_project_extensions/0` entry this module exports.
 - **Admin surface:** one visible tab **Dashboards** (`/admin/dashboards`,
-  priority 650, group `:admin_modules`) plus four hidden tabs —
-  `dashboards/new`, `dashboards/:uuid/edit` (form) and `dashboards/:uuid`
-  (builder), one VISIBLE subtab **Places** (`dashboards/places`, the placement
+  priority 650, group `:admin_modules`) plus hidden tabs —
+  `dashboards/new`, `dashboards/:uuid/edit` (form), `dashboards/:uuid`
+  (builder) and `dashboards/kit` (the widget kit, `dashboards.manage`), one VISIBLE subtab **Places** (`dashboards/places`, the placement
   control screen) — plus one generated tab per declared `:module_tab` slot at
   `dashboards/places/<slug>`, hung under the DECLARING module's sidebar entry.
 - **Module key** `"dashboards"`; settings prefix `dashboards_` (only
@@ -51,8 +51,9 @@ personal / system / role.
   sub-tabs by parent id with no ownership check, so this module *could* inject
   a tab anywhere; declaring a slot is the consent, and nothing appears without
   one.
-- **No viewport/tier detection** — a grid dashboard opens on its first named
-  layout, not on a layout picked from the device width.
+- **No device detection in code** — a viewer's grid board shows the size
+  (Computer / iPad / Phone / custom) that fits it through CSS container
+  queries alone; nothing measures the screen and nothing waits to render.
 
 ## Commands
 
@@ -128,10 +129,10 @@ Repo-local aliases:
   `PhoenixKitDashboardsHooks`): `DashboardGridDrag`, `DashboardCatalogDrag`,
   `DashboardFreeDrag`, `DashboardResize`, `DashboardGridFit`,
   `DashboardFreeFit`, `DashboardFitScreen`, `DashboardFullscreen`,
-  `DashboardVisibility`. They are **enhancement only** — both dashboard types
+  `DashboardVisibility`, `DashboardLiveTime`, `DashboardClockFace`. They are **enhancement only** — both dashboard types
   render and stay fully operable without JavaScript through the Settings
-  modal's size / Column-Row / X-Y inputs, and nothing uses
-  `phx-update="ignore"`. Never register a hook from an inline `<script>`:
+  modal's size / Column-Row / X-Y inputs. The only `phx-update="ignore"` is
+  `live_time/1`'s inner `<time>`, whose text the browser keeps. Never register a hook from an inline `<script>`:
   morphdom does not execute inserted script tags, so the hook vanishes on
   LiveView navigation.
 - **Tailwind:** `css_sources/0` returns `[:phoenix_kit_dashboards]`; core's
@@ -282,7 +283,7 @@ lib/phoenix_kit_dashboards/
   schemas/dashboard.ex                 # the phoenix_kit_dashboards schema (JSONB layout + config)
   widget.ex                            # widget TYPE struct + from_map/2 normalization
   registry.ex                          # provider discovery + :persistent_term catalog
-  widgets.ex, widgets/*.ex             # built-in widgets (note, clock, module stats)
+  widgets.ex, widgets/*.ex             # built-in widgets (note, clock, world clock, countdown, module stats)
   layout.ex, grid.ex, lattice.ex, sizing.ex, layouts.ex  # geometry + placement engine
   slot.ex, slots.ex                    # the SLOT contract + its catalog (mirrors widget.ex/registry.ex)
   placements.ex                        # dashboard -> slot -> audience, and resolution
@@ -332,7 +333,7 @@ config instead: `config :phoenix_kit_dashboards, widget_providers: [MyApp.Widget
 | `module_key` | no | Gates the widget on that module's enablement + permission. Absent = always offered. |
 | `default_size` / `min_size` | no | Lattice units. Defaults `%{w: 16, h: 8}` / `%{w: 8, h: 4}`. |
 | `max_size` | no | Accepted but **ignored** — every widget may span the full lattice (160). |
-| `settings_schema` | no | `[%{key, type, label, options, default, context}]`; types `:string`, `:text`, `:number`, `:boolean`, `:select`. Select `options` may be `{label, value}` tuples. `context: "<kind>"` marks a field as holding a context subject (see "Slot + placement contracts"). |
+| `settings_schema` | no | `[%{key, type, label, options, default, context}]`; types `:string`, `:text`, `:number`, `:boolean`, `:select`, `:datetime` (a wall time `"YYYY-MM-DDTHH:MM"`, a date-and-time input). Select `options` may be `{label, value}` tuples. `context: "<kind>"` marks a field as holding a context subject (see "Slot + placement contracts"). `views: ["analog"]` shows the field only while one of those views is chosen in the settings form; its value is kept when another view is saved. |
 | `views` | no | `[%{key, name, min_size}]` named render variants; a view may raise the size floor (`min_size_for/2`). |
 | `refresh_interval` | no | Milliseconds, floored to 1000. The host runs one `:refresh_tick` loop and `send_update/2`s each due widget — widgets never subscribe or time themselves (a LiveComponent has no process). |
 | `description`, `icon`, `category` | no | Catalog presentation. |
@@ -350,6 +351,108 @@ widget re-authorizes the record against `scope`.
 the other direction: it offers `phoenix_kit_projects` a read-only **Dashboard**
 tab (`Web.ProjectDashboardLive`) rendering one linked shared dashboard, picked
 via `config_schema` from `project_dashboard_options/0`.
+
+### Widget components (the method, 2026-12-11)
+
+The boss: widgets are made from **components refined once and reused**, not
+each widget inventing its own card, sizing and states — so improving a part
+improves every widget using it. They live here (`PhoenixKitDashboards.Components`)
+until something outside dashboards needs them. The clock is the first widget
+made this way and the worked example.
+
+- **`frame/1`** — the card: optional `label` / `icon` row (with an
+  `:actions` slot at its end), the body, an optional `:footer` link, and `state` (`:ok`, `:loading`, `:empty`,
+  `:denied`, `:error`, worded by `state_message`). Its body is a **size
+  container named `pkw`**.
+- **`live_time/1`** — a time the browser keeps current (`DashboardLiveTime`):
+  `format` `:time` / `:date_short` / `:date_long` / `:datetime` /
+  `:offset`, the viewer-relative `:day_rel` ("tomorrow") and `:offset_diff`
+  ("+7h"), and against a fixed instant `:countdown` (counts up once past;
+  the root gets `data-past`) and `:relative` ("5 minutes ago"); `zone` (a
+  stored value, `PhoenixKitDashboards.Zones`), `hour_cycle` (`"auto"`,
+  `"24h"`, `"12h"`). The instant is `at` (a `DateTime`) or `at_wall`, a
+  wall time `"2026-12-24T18:00"` in `zone` that the BROWSER turns into an
+  instant (its zone database; the server's is optional). A `:time` root
+  gets `data-night` from 20:00 to 06:00 in its zone. The server renders a
+  snapshot; the `<time>` is `phx-update="ignore"` so a re-render never
+  overwrites the ticking text. No server refresh tick for anything that is
+  just "the time". The pure functions behind it are exported for
+  `test/js/` (`ltParts`, `ltWallToMs`, `ltCountdown`, …).
+- **`dial/1`** — an analog dial in any zone, the hands turned by CSS
+  animation from a server-written phase and re-phased by
+  `DashboardClockFace`; `numbers` puts 1–12 on it in place of the marks (hidden on a dial under
+  110px).
+- **`kit_styles/1`** — the components' CSS, once per board (grid and pixel
+  modes render it). Container queries and keyframes need real CSS; the tag
+  carries the page's nonce.
+- **`PhoenixKitDashboards.Zones`** — what a stored zone means and what it
+  is called (`display_name/1`: the city, an IANA zone's last part, "UTC",
+  "UTC+2"): `"local"` (the
+  viewer's own, the default), `"UTC"`, any IANA name, legacy fixed offsets
+  (`"UTC+2"`, no daylight saving, kept and still offered). The BROWSER
+  resolves zones (Intl carries the IANA database), so city zones work without
+  a server time zone database. Unreadable values are `"local"`.
+
+- **`PhoenixKitDashboards.Charts`** (2026-12-21) — figures and charts for
+  data widgets: `stat/1` (a label, the number, a comparison coloured by
+  which way is good — `better: :up | :down | :none` — with the words always
+  beside the colour, a `note` holding the line when there is nothing to
+  compare with, an optional `short` value for narrow boxes and a `trend`
+  line), `bars/1` (horizontal, optionally segmented), `columns/1` (vertical,
+  optionally stacked, `minor` axis labels drop out when narrow), `line/1`
+  (one or two series, latest values in words, a screen-reader table) and
+  `rows/1` (a record list), `progress/1` (a figure toward a whole or a
+  target, with a target mark and an overrun). Shared conventions (in the
+  moduledoc): numbers for geometry, `display` for words; `label` names a
+  chart for screen readers; `tone` is `:good | :warn | :bad` everywhere;
+  `max` fixes a scale (line also `min`), a value beyond it is drawn full and
+  marked; `nil` in a line is a gap, a negative goes below a drawn zero line;
+  a line takes `format` (scale words and the table) and a dashed `target`.
+  Size rules sit AFTER every base rule in `styles/1` — a container query
+  adds no specificity, so a rule placed earlier is silently dead. Bars and columns are HTML; SVG only draws a
+  line's geometry, with no text inside it. Lengths travel as `--v` in
+  `style` attributes (allowed by a nonce-only CSP's `style-src-attr`).
+  Lists show whole rows only. The caller passes numbers for geometry and
+  strings for display; colours are theme names. Samples on the kit page.
+- **`PhoenixKitDashboards.Format`** — numbers in the viewer's language:
+  `number/3`, `money/3` (from minor units — cents, or whole yen — in whole
+  units, the symbol where the language puts it), `compact/2` and
+  `compact_money/3` (`€48k`, `48 tuh €`, up to billions). Grouping uses a
+  real no-break space (U+00A0).
+
+**How a widget is built:**
+
+1. Data in `update/2`; markup from components. Render **every level of
+   detail** and let `@container pkw (min-width: …) and (min-height: …)` rules
+   reveal it by the box's REAL size — never server arithmetic on `size.w`
+   (a column's width changes with the screen). `size.h` counts rows: 25px each, grown up to 45px when
+   the board fills a tall window (`DashboardGridFit`), so never derive pixels from it.
+2. Type grows with the box (`cqh` / `cqw`) between a readable floor and a
+   ceiling; detail appears and disappears at breakpoints, the text never
+   shrinks below the floor.
+3. Theme colours only (`var(--color-base-content)` and mixes,
+   `--color-primary`): light and dark both work with nothing extra.
+4. **The bar:** it reads well in every box on the kit page
+   (`dashboards/kit`, `Web.KitLive`: tiny 96×56 to wall 640×400, light and
+   dark), on a board, and on the Phone size. Add the widget to the
+   kit page (`KitLive.samples/0`: a widget, a view and its settings);
+   take before/after
+   screenshots there. The kit page drops the admin `max-w-5xl` container on
+   purpose: its widest box is 640px and a row holds several.
+5. Its own CSS goes in `kit_styles/1` (one place), its JS in the bundle with
+   pure functions exported for `test/js/` (the clock's `ltParts` /
+   `faceVars`).
+
+The time widgets made this way: **Clock**, **World clock** (up to six
+places, a row each with the day and the lead over the viewer; analog is a
+dial per place) and **Countdown** (a `:datetime` setting plus a zone; after
+the moment, the time since or a message).
+
+The clock: three views (normal, digital, analog), detail tiers (time →
+label → seconds → short date → long date with weekday), an analog dial whose
+hands turn by CSS animation from a phase the server writes (`--pk-h/m/s`),
+re-phased by `DashboardClockFace` on connect, on waking and at a daylight
+saving change; a box too small for a dial shows the digits.
 
 ### Slot + placement contracts
 
@@ -416,8 +519,10 @@ title-derived slug with `-N` suffixes, retrying on a concurrent insert.
   — geometry is embedded per widget so add/remove is atomic. The `"bp"` key name
   is kept for back-compat but is keyed by **layout id**, not a breakpoint.
 - `config` holds dashboard-level state: `"type"` (`"grid"` | `"pixel"`, fixed at
-  creation), the ordered `"layouts"` list (`[%{"id","name","cols","rows"}]`), and
-  `"rev"`.
+  creation), the ordered `"layouts"` list — screen sizes,
+  `[%{"id","name","cols","rows","min_width","width"}]` (`Layouts`) — the
+  `"sizes"` flag marking that list as sized (a list without it is adopted in
+  memory), and `"rev"`.
 - `config["rev"]` is a monotonic counter used as an **optimistic lock**: a write
   lands only if `rev` is unchanged (compare-and-swap, so no migration). A losing
   writer gets `{:error, :stale}` and re-syncs instead of clobbering the winner.
@@ -542,7 +647,7 @@ like flakiness. `PGPOOL` bounds the pool (default
 
 | Feature | Invariant that must hold | Guide |
 |---|---|---|
-| Grid + pixel canvas, named layouts, drag/resize hooks | A grid layout is exactly one screenful (nothing scrolls); hooks are enhancement only and both types stay operable with JavaScript off. | [`dev_docs/guides/2026-09-08-layout-model.md`](dev_docs/guides/2026-09-08-layout-model.md) |
+| Grid + pixel canvas, named layouts, drag/resize hooks | A grid board fills its pane's width (columns divide it) with real 25px rows and grows downward (on a window taller than the size's screenful, `DashboardGridFit` grows the rows up to 45px so the board fills the height); every grid write settles the layout through `Grid.settle/3` (free placement: what a widget lands on moves down, nothing moves up; Tidy up is `Grid.pack_up/2`), and the JS preview runs the same `settle`/`packUp` against the same cases (`test/js/settle_cases.json`); layouts are screen sizes (Computer, iPad, Phone, custom), a viewer's board picks one by its width in CSS, and an unarranged size is derived from Computer (widths scaled, flowed into rows that fill the width: `Dashboards.flow_rows/4`); hooks are enhancement only and both types stay operable with JavaScript off. | [`dev_docs/guides/2026-09-08-layout-model.md`](dev_docs/guides/2026-09-08-layout-model.md) |
 
 ## Versioning & releases
 

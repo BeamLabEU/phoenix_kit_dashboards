@@ -58,7 +58,8 @@ defmodule PhoenixKitDashboards.Widget do
       %{key: "window", type: :select, label: "Window",
         options: ["7d", "30d", "90d"], default: "30d"}
 
-  Supported `:type` values: `:string`, `:text`, `:number`, `:boolean`, `:select`.
+  Supported `:type` values: `:string`, `:text`, `:number`, `:boolean`, `:select`,
+  `:datetime` (a wall time `"YYYY-MM-DDTHH:MM"`, a date-and-time input).
   Select `options` may be plain strings or `{label, value}` tuples (the label is
   translated at render when a translation exists).
 
@@ -112,7 +113,7 @@ defmodule PhoenixKitDashboards.Widget do
 
   @type settings_field :: %{
           required(:key) => String.t(),
-          required(:type) => :string | :text | :number | :boolean | :select,
+          required(:type) => :string | :text | :number | :boolean | :select | :datetime,
           optional(:label) => String.t(),
           optional(:options) => [String.t() | {String.t(), String.t()}],
           optional(:default) => term(),
@@ -261,7 +262,7 @@ defmodule PhoenixKitDashboards.Widget do
     end
   end
 
-  @valid_field_types [:string, :text, :number, :boolean, :select]
+  @valid_field_types [:string, :text, :number, :boolean, :select, :datetime]
 
   # Validate provider-supplied settings_schema: each field must be a map with a
   # `:key` and a supported `:type`. Malformed fields are dropped, and every kept
@@ -289,12 +290,25 @@ defmodule PhoenixKitDashboards.Widget do
         # instead of only a fixed pick, and lets it resolve the bind into
         # this field before render. Absent = an ordinary setting.
         # See `PhoenixKitDashboards.Binds`.
-        context: context_kind(field[:context] || field["context"])
+        context: context_kind(field[:context] || field["context"]),
+        # Only meaningful in these views (`["analog"]`): the settings form
+        # shows the field while one of them is chosen and keeps its value
+        # otherwise. Absent = every view.
+        views: field_views(field[:views] || field["views"])
       }
     end
   end
 
   defp normalize_settings_schema(_), do: []
+
+  defp field_views(views) when is_list(views) do
+    case for(v <- views, is_binary(v) or is_atom(v), v not in [nil, ""], do: to_string(v)) do
+      [] -> nil
+      list -> list
+    end
+  end
+
+  defp field_views(_), do: nil
 
   defp field_type(t) when t in @valid_field_types, do: t
   defp field_type(_), do: :string

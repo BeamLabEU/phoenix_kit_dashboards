@@ -19,8 +19,10 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   alias Phoenix.LiveView.JS
   alias PhoenixKitDashboards.Binds
   alias PhoenixKitDashboards.Dashboards
+  alias PhoenixKitDashboards.Grid
   alias PhoenixKitDashboards.Lattice
   alias PhoenixKitDashboards.Layout
+  alias PhoenixKitDashboards.Layouts
   alias PhoenixKitDashboards.Registry
   alias PhoenixKitDashboards.Schemas.Dashboard
   alias PhoenixKitDashboards.Sizing
@@ -30,6 +32,9 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   # BuilderLive (the moved render helpers reference these).
   @free_min_px Lattice.free_min_px()
   @free_max_px Lattice.free_max_px()
+
+  # A viewer's empty board: room for the "no widgets yet" hint.
+  @spare_rows 8
 
   # Mode-aware grid. "grid" is explicit cell placement (x/y anchor + w/h span,
   # DashboardGridDrag); "free" is exact-px placement (DashboardFreeDrag,
@@ -82,6 +87,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
           empty={@dashboard.layout == []}
           context={@context}
           readonly={@readonly}
+          fill
         />
         <.free_mode
           :if={@dashboard.layout != [] and @mode == "free"}
@@ -106,7 +112,16 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   # the per-layout Columns/Rows + Show-grid controls on the right. Renaming
   # swaps the tab for an inline input (Enter commits, Esc/blur cancels).
   def layout_bar(assigns) do
-    assigns = assign(assigns, :entries, Dashboards.layouts(assigns.dashboard))
+    entries = Dashboards.layouts(assigns.dashboard)
+    entry = Enum.find(entries, hd(entries), &(&1["id"] == assigns.active_layout))
+    source_id = Layouts.source_id(assigns.dashboard, entry["id"])
+
+    assigns =
+      assign(assigns,
+        entries: entries,
+        entry: entry,
+        source: source_id && Enum.find(entries, &(&1["id"] == source_id))
+      )
 
     ~H"""
     <div class="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-1.5">
@@ -148,9 +163,10 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
               "btn btn-xs max-w-40 shrink-0",
               if(@active_layout == entry["id"], do: "btn-primary", else: "btn-ghost")
             ]}
-            title={"#{entry["name"]} · #{entry["cols"]}×#{entry["rows"]}"}
+            title={layout_title(entry)}
           >
-            <span class="truncate">{entry["name"]}</span>
+            <.icon name={layout_icon(entry)} class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">{layout_label(entry)}</span>
           </button>
         <% end %>
 
@@ -159,8 +175,8 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
           type="button"
           phx-click="add_layout"
           class="btn btn-ghost btn-xs btn-square shrink-0"
-          title={gettext("Add a layout (copies the current one)")}
-          aria-label={gettext("Add layout")}
+          title={gettext("Add a size, such as a wall TV (copies the current one)")}
+          aria-label={gettext("Add a size")}
         >
           <.icon name="hero-plus" class="w-3.5 h-3.5" />
         </button>
@@ -172,7 +188,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
       <%!-- START-aligned, not end: this gear sits at the LEFT of the bar, just
       after the layout tabs, so an end-aligned panel extends its full width
       leftward — off the pane and under the admin sidebar. --%>
-      <div :if={not @readonly} class="dropdown shrink-0">
+      <div :if={not @readonly} class="dropdown flex shrink-0">
         <button
           type="button"
           tabindex="0"
@@ -209,45 +225,118 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
 
           <div class="divider my-1"></div>
 
-          <div class="px-1 pb-1.5 text-xs font-medium text-base-content/50">
-            {gettext("Grid size (columns × rows)")}
-          </div>
-          <form id="grid-dims" phx-change="set_dims" class="flex items-center gap-2 px-1">
+          <%!-- The board fills the width (columns divide it); its height is
+          the size's rows, 25px each — the editor's board stays that tall
+          while you work and only a widget already lower makes it taller. --%>
+          <form id="grid-dims" phx-change="set_dims" class="grid grid-cols-2 gap-x-2 gap-y-1 px-1">
+            <label class="text-xs font-medium text-base-content/50" for="grid-dims-cols">
+              {gettext("Columns")}
+            </label>
+            <label class="text-xs font-medium text-base-content/50" for="grid-dims-rows">
+              {gettext("Rows")}
+            </label>
             <input
+              id="grid-dims-cols"
               type="number"
               name="cols"
               value={Dashboards.grid_cols(@dashboard, @active_layout)}
               min={Lattice.min_dim()}
               max={Lattice.max_dim()}
-              class="input input-sm w-20 text-center tabular-nums"
-              aria-label={gettext("Columns")}
+              class="input input-sm w-full text-center tabular-nums"
             />
-            <span class="text-base-content/40">×</span>
             <input
+              id="grid-dims-rows"
               type="number"
               name="rows"
               value={Dashboards.grid_rows(@dashboard, @active_layout)}
               min={Lattice.min_dim()}
               max={Lattice.max_dim()}
-              class="input input-sm w-20 text-center tabular-nums"
-              aria-label={gettext("Rows")}
+              class="input input-sm w-full text-center tabular-nums"
             />
           </form>
-          <button
-            id="dashboard-fit-screen"
-            type="button"
-            phx-hook="DashboardFitScreen"
-            class="btn btn-ghost btn-sm mt-1.5 w-full justify-start gap-2"
-            title={
-              gettext("Resize this layout's grid to match the screen you're viewing on"
-              )
-            }
-          >
-            <.icon name="hero-viewfinder-circle" class="w-4 h-4" />
-            {gettext("Fit this screen")}
-          </button>
+          <p class="px-1 pt-1.5 text-xs text-base-content/50">
+            {gettext(
+              "The board always fills the width; more columns give finer steps for placing widgets. Each row is 25px; the board is that tall while you edit."
+            )}
+          </p>
+
+          <div class="divider my-1"></div>
+
+          <div class="px-1 pb-1.5 text-xs font-medium text-base-content/50">
+            {gettext("Screens")}
+          </div>
+          <form id="grid-screen" phx-change="set_screen" class="flex flex-col gap-2 px-1">
+            <label class="flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="auto"
+                value="true"
+                class="checkbox checkbox-xs"
+                checked={is_integer(@entry["min_width"])}
+              />
+              {gettext("Show automatically")}
+            </label>
+            <label :if={is_integer(@entry["min_width"])} class="flex items-center gap-2 text-sm">
+              <span class="grow">{gettext("on screens from")}</span>
+              <input
+                type="number"
+                name="min_width"
+                value={@entry["min_width"]}
+                min="0"
+                max="10000"
+                step="10"
+                class="input input-sm w-20 text-center tabular-nums"
+              /> px
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <span class="grow">{gettext("Preview width")}</span>
+              <input
+                type="number"
+                name="width"
+                value={@entry["width"]}
+                min="0"
+                max="10000"
+                step="10"
+                placeholder={gettext("full")}
+                class="input input-sm w-20 text-center tabular-nums"
+              /> px
+            </label>
+          </form>
+          <p class="px-1 pt-1.5 text-xs text-base-content/50">
+            {gettext(
+              "Each screen gets the widest size that fits it. A size not shown automatically appears only when someone picks it or opens its link."
+            )}
+          </p>
+
+          <ul :if={@source} class="menu mt-1 p-0">
+            <li>
+              <button
+                type="button"
+                phx-click="reset_layout"
+                data-confirm={
+                  gettext("Replace this size's arrangement with one made from %{name}?",
+                    name: layout_label(@source)
+                  )
+                }
+              >
+                <.icon name="hero-arrow-path" class="w-3.5 h-3.5" />
+                {gettext("Reset from %{name}", name: layout_label(@source))}
+              </button>
+            </li>
+          </ul>
         </div>
       </div>
+
+      <button
+        :if={not @readonly}
+        type="button"
+        phx-click="tidy_layout"
+        class="btn btn-ghost btn-xs shrink-0"
+        title={gettext("Move every widget up as far as it goes, closing the gaps")}
+      >
+        <.icon name="hero-bars-arrow-up" class="w-3.5 h-3.5" />
+        {gettext("Tidy up")}
+      </button>
 
       <div class="ml-auto flex items-center gap-3">
         <label class="flex cursor-pointer items-center gap-1.5">
@@ -266,50 +355,89 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
     """
   end
 
-  # Grid mode — the active layout, laid out at its design width and fit-scaled
-  # to the pane by `DashboardGridFit`. Fully editable at any scale: cell-drag
-  # via `DashboardGridDrag` (screen-space metrics, transform-aware), corner
-  # resize via the scale-aware `DashboardResize`, or the Settings modal inputs.
+  # Grid mode — the active layout as a board that FILLS THE PANE'S WIDTH: the
+  # layout's columns divide the width, every row is a real `Lattice.cell/0`
+  # (25px) and the board grows downward, so the page (or the builder pane)
+  # scrolls instead of the board shrinking. A widget's `size` is therefore
+  # true in rows: `h` rows are `h * 25`px on every screen. Below a phone
+  # width (a container query on the board) it becomes ONE column in reading
+  # order, each widget keeping its height. Editable through the drag hook
+  # (`DashboardGridDrag`: push + compact, the same `Grid.settle/3` steps as
+  # the server), the corner resize, or the Settings modal inputs.
+  #
+  # Max's boss, 2026-12-01, on the old fixed-screen artboard: it "looked like
+  # there was lots of space around it" (it floated at natural size, or shrank
+  # with its text cut mid-row) — "a bunch of little things all over the place".
   attr(:dashboard, :map, required: true)
   attr(:scope, :any, required: true)
   attr(:active_layout, :string, required: true)
   attr(:show_grid_lines, :boolean, required: true)
   attr(:empty, :boolean, default: false)
-  # readonly renders the same fitted board with NO edit affordances (no drag/
-  # resize hooks, no card chrome) — the project-tab viewer. id_prefix keeps the
-  # fit/drag DOM ids unique when the board renders inside another page.
+  # readonly renders the same board with NO edit affordances (no drag/resize
+  # hooks, no card chrome, no spare rows) — the placed and project-tab
+  # viewers. id_prefix keeps the DOM ids unique when the board renders
+  # inside another page.
   attr(:readonly, :boolean, default: false)
+  # The builder's pane is viewport-bounded: there the board fills it and
+  # scrolls inside it, whether editable or read-only. Elsewhere (the placed
+  # surfaces, the project tab) the board grows with the page.
+  attr(:fill, :boolean, default: false)
   attr(:id_prefix, :string, default: "")
   attr(:context, :map, default: %{})
+
+  def grid_mode(%{active_layout: "auto"} = assigns), do: auto_grid(assigns)
 
   def grid_mode(assigns) do
     entry =
       Dashboards.get_layout(assigns.dashboard, assigns.active_layout) ||
-        %{"name" => "Layout", "cols" => 64, "rows" => 36}
+        Layouts.default_layout()
+
+    items = Dashboards.resolve_items(assigns.dashboard, assigns.active_layout)
+
+    extent =
+      items
+      |> Enum.map(fn {_i, p} -> p["y"] + max(Lattice.to_int(p["h"], 1), 1) end)
+      |> Enum.max(fn -> 0 end)
+
+    # Edit mode shows the size's own height (its `rows`: a screenful, 25px
+    # each) and keeps it while you drag — it grows only if widgets already
+    # reach lower (Max, 2026-12-13: the board grew under every low drop). A
+    # viewer gets exactly the widgets.
+    rows_shown =
+      cond do
+        not assigns.readonly -> max(entry["rows"] || 30, extent)
+        # Room for the "no widgets yet" hint.
+        extent == 0 -> @spare_rows
+        true -> extent
+      end
 
     assigns =
       assign(assigns,
-        items: Dashboards.resolve_items(assigns.dashboard, assigns.active_layout),
+        items: items,
         cols: entry["cols"],
-        rows: entry["rows"],
-        layout_name: entry["name"],
-        design_w: Dashboards.design_width(assigns.dashboard, assigns.active_layout),
-        design_h: Dashboards.design_height(assigns.dashboard, assigns.active_layout)
+        rows_shown: rows_shown,
+        # A screenful: the board's rows grow (never shrink) until this many
+        # fill the window's height (`DashboardGridFit`).
+        fit_rows: max(entry["rows"] || 30, extent),
+        layout_name: layout_label(entry),
+        # The builder shows a size at its own width (Phone at 390px), so what
+        # is arranged there is what a phone shows.
+        preview_width: entry["width"]
       )
 
     ~H"""
-    <div class="flex min-h-0 flex-1 flex-col">
-      <%!-- ONE SCREENFUL, NEVER SCROLLS, STANDARD 25px CELLS: per-axis
-      stretch only absorbs the last ~10% (a fitted screen fills exactly);
-      otherwise the intact artboard shrinks into a smaller pane or floats
-      centered at natural size in a bigger one — never blown up (a bigger
-      display wants its own fitted layout). DashboardGridFit owns the math. --%>
+    <div class={["flex flex-col", (@fill or not @readonly) && "min-h-0 flex-1"]}>
+      <%!-- overflow-y-auto always: a pane with a bounded height (the builder,
+      or any pane in fullscreen) scrolls; an unbounded one just grows. --%>
       <div
         id={"#{@id_prefix}dashboard-grid-fit"}
         phx-hook="DashboardGridFit"
-        data-design-width={@design_w}
-        data-design-height={@design_h}
-        class="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-base-200 p-3"
+        data-fit-rows={!@preview_width && @fit_rows}
+        class={[
+          "pk-board-pane relative overflow-y-auto",
+          (@fill or not @readonly) && "flex-1",
+          not @readonly && "bg-base-200 p-3"
+        ]}
       >
         <%!-- Empty-board hint floats over the surface; pointer-events-none so
         catalog drops land on the cells underneath. --%>
@@ -327,78 +455,256 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
               else: gettext("Add widgets from the panel on the right.")}
           </p>
         </div>
-        <%!-- No-JS fallback: the canvas starts hidden (the pre-fit frame must
-        never flash), so without the hook a pure-CSS delayed animation reveals
-        it. NOT a <noscript> style — morphdom livens noscript children when
-        the LV patches after connect, leaking the styles into the JS-on page. --%>
-        <style nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}>
-          @keyframes pk-canvas-reveal {
-            to {
-              opacity: 1;
-            }
-          }
-        </style>
-        <%!-- The spacer carries the SCALED dimensions (set by the fit hook) so
-        flex centering positions the artboard; the canvas is scaled inside it. --%>
-        <div class="pk-grid-scale-spacer relative">
+        <%!-- The widget components' CSS (frame, live time, the clock). --%>
+        <PhoenixKitDashboards.Components.kit_styles />
+        <div
+          class={[
+            "pk-board mx-auto [container-name:pkboard] [container-type:inline-size]",
+            not @readonly && "rounded-lg bg-base-100 shadow-sm ring-1 ring-base-content/15"
+          ]}
+          style={@preview_width && "max-width: #{@preview_width}px;"}
+        >
           <div
-            class={[
-              "pk-grid-scale-canvas absolute left-0 top-0",
-              "bg-base-100 shadow-xl ring-1 ring-base-content/10"
-            ]}
-            style={"width: #{@design_w}px; height: #{@design_h}px; transform-origin: top left; opacity: 0; animation: pk-canvas-reveal 0s 2.5s forwards;"}
+            id={"#{@id_prefix}dashboard-grid"}
+            phx-hook={!@readonly && "DashboardGridDrag"}
+            data-cols={@cols}
+            data-max-rows={@rows_shown}
+            data-row-px={Lattice.cell()}
+            class="pk-grid relative grid w-full content-start"
+            style={grid_style(@cols, @rows_shown, @show_grid_lines and not @readonly)}
           >
-            <div
-              id={"#{@id_prefix}dashboard-grid"}
-              phx-hook={!@readonly && "DashboardGridDrag"}
-              data-cols={@cols}
-              data-max-rows={@rows}
-              class="relative grid h-full w-full content-start"
-              style={grid_style(@cols, @rows, @show_grid_lines)}
-            >
-              <.widget_card
-                :for={{inst, placement} <- @items}
-                inst={inst}
-                placement={placement}
-                scope={@scope}
-                mode="grid"
-                active_layout={@active_layout}
-                cols={@cols}
-                readonly={@readonly}
-                id_prefix={@id_prefix}
-                context={@context}
-              />
-            </div>
+            <.widget_card
+              :for={{inst, placement} <- @items}
+              inst={inst}
+              placement={placement}
+              scope={@scope}
+              mode="grid"
+              active_layout={@active_layout}
+              cols={@cols}
+              readonly={@readonly}
+              id_prefix={@id_prefix}
+              context={@context}
+            />
           </div>
         </div>
-        <%!-- Artboard caption — editor chrome, so it never scales with the
-        board; the fit hook hides it when the board leaves no room below. --%>
-        <div class="pk-grid-caption pointer-events-none absolute bottom-1 left-0 right-0 text-center font-mono text-[11px] tracking-wide text-base-content/50">
-          {@layout_name} · {@cols}×{@rows}
+        <div
+          :if={not @readonly}
+          class="pk-grid-caption pointer-events-none pt-1 text-center font-mono text-[11px] tracking-wide text-base-content/50"
+        >
+          {@layout_name} · {ngettext("%{count} column", "%{count} columns", @cols)} · {gettext(
+            "a widget stays where you drop it; what it lands on moves down"
+          )}
         </div>
+        <script nonce={PhoenixKitDashboards.Web.CSP.nonce(:script)}>
+          <%= Phoenix.HTML.raw(fit_now_js()) %>
+        </script>
       </div>
     </div>
     """
   end
 
-  # The lattice template + (optionally) the cell guides as a CSS background —
-  # exact at any pitch since the lattice is gapless, and zero extra DOM (the
-  # old per-cell divs would be thousands of nodes at 25px cells).
+  # A viewer's board in "auto": every size's arrangement at once, and the
+  # BROWSER shows the one that fits — a container query on the board's own
+  # width picks the widest size whose `min_width` it reaches. Each card
+  # carries its cell on every size as CSS variables (`--pk-c<i>` column,
+  # `--pk-r<i>` row, `--pk-d<i>` hidden); the rules below choose `<i>`. So
+  # the board opens instantly with no detection, follows a resized window or
+  # a turned iPad live, and works without JavaScript. The DOM (and so the
+  # reading order of assistive tech) follows the narrowest size.
+  defp auto_grid(assigns) do
+    dashboard = assigns.dashboard
+
+    sizes =
+      case Layouts.auto_layouts(dashboard) do
+        [] -> [hd(Dashboards.layouts(dashboard))]
+        autos -> autos
+      end
+
+    cells =
+      Enum.map(sizes, fn size ->
+        dashboard
+        |> Dashboards.resolve_items(size["id"])
+        |> Map.new(fn {i, p} -> {i["id"], p} end)
+      end)
+
+    # The DOM follows the narrowest size (the reading order of a phone and of
+    # assistive tech); each widget is drawn with the first size's placement
+    # (its view and size) — the same one the refresh loop sends.
+    [base_id | _] = Enum.map(sizes, & &1["id"])
+    lead_id = Layouts.render_layout_id(dashboard, "auto")
+
+    lead =
+      dashboard |> Dashboards.resolve_items(lead_id) |> Map.new(fn {i, p} -> {i["id"], p} end)
+
+    items =
+      dashboard
+      |> Dashboards.resolve_items(base_id)
+      |> Enum.map(fn {inst, p} -> {inst, Map.get(lead, inst["id"], p)} end)
+
+    grid_id = "#{assigns.id_prefix}dashboard-grid"
+
+    vars =
+      Map.new(items, fn {inst, _p} ->
+        {inst["id"],
+         cells
+         |> Enum.with_index()
+         |> Enum.map_join(" ", fn {by_id, i} -> auto_cell_vars(by_id[inst["id"]], i) end)}
+      end)
+
+    assigns =
+      assign(assigns,
+        items: items,
+        vars: vars,
+        grid_id: grid_id,
+        base_id: lead_id,
+        fit_sizes:
+          sizes
+          |> Enum.zip(cells)
+          |> Enum.map_join(",", fn {size, by_id} ->
+            extent =
+              by_id
+              |> Map.values()
+              |> Enum.map(&(&1["y"] + max(Lattice.to_int(&1["h"], 1), 1)))
+              |> Enum.max(fn -> 0 end)
+
+            "#{size["min_width"] || 0}:#{max(size["rows"] || 30, extent)}"
+          end),
+        css: auto_css(grid_id, sizes)
+      )
+
+    ~H"""
+    <div class={["flex flex-col", @fill && "min-h-0 flex-1"]}>
+      <div
+        id={"#{@id_prefix}dashboard-grid-fit"}
+        phx-hook="DashboardGridFit"
+        data-fit-sizes={@fit_sizes}
+        class={["pk-board-pane relative overflow-y-auto", @fill && "flex-1"]}
+      >
+        <div
+          :if={@empty}
+          class="pk-empty-hint pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center text-base-content/40"
+        >
+          <.icon name="hero-squares-plus" class="w-12 h-12" />
+          <p class="mt-2">{gettext("This dashboard has no widgets yet.")}</p>
+        </div>
+        <style nonce={PhoenixKitDashboards.Web.CSP.nonce(:style)}>
+          <%= Phoenix.HTML.raw(@css) %>
+        </style>
+        <PhoenixKitDashboards.Components.kit_styles />
+        <div class="pk-board [container-name:pkboard] [container-type:inline-size]">
+          <div
+            id={@grid_id}
+            data-row-px={Lattice.cell()}
+            class="pk-grid relative grid w-full content-start"
+            style={"grid-auto-rows: var(--pk-row, #{Lattice.cell()}px);#{if @empty, do: " min-height: #{8 * Lattice.cell()}px;"}"}
+          >
+            <.widget_card
+              :for={{inst, placement} <- @items}
+              inst={inst}
+              placement={Map.put(placement, "hidden", false)}
+              scope={@scope}
+              mode="grid"
+              active_layout={@base_id}
+              readonly
+              id_prefix={@id_prefix}
+              context={@context}
+              auto_vars={@vars[inst["id"]]}
+            />
+          </div>
+        </div>
+        <%!-- First paint: size the rows now, not after the live connection
+        (Max, 2026-12-22: the board opened squished, then stretched a second
+        or two later). `DashboardGridFit` does the same from then on;
+        morphdom never runs this tag again. --%>
+        <script nonce={PhoenixKitDashboards.Web.CSP.nonce(:script)}>
+          <%= Phoenix.HTML.raw(fit_now_js()) %>
+        </script>
+      </div>
+    </div>
+    """
+  end
+
+  defp auto_cell_vars(nil, i), do: "--pk-d#{i}: none;"
+
+  defp auto_cell_vars(p, i) do
+    w = max(Lattice.to_int(p["w"], 1), 1)
+    h = max(Lattice.to_int(p["h"], 1), 1)
+    hidden = if p["hidden"] == true, do: " --pk-d#{i}: none;", else: ""
+
+    "--pk-c#{i}: #{p["x"] + 1} / span #{w}; --pk-r#{i}: #{p["y"] + 1} / span #{h};" <> hidden
+  end
+
+  # The narrowest size applies below every breakpoint; each wider one from
+  # its own `min_width` up (later rules win).
+  @doc false
+  def auto_css(grid_id, sizes) do
+    sizes
+    |> Enum.with_index()
+    |> Enum.map_join("\n", fn {size, i} ->
+      rules =
+        "##{grid_id} { grid-template-columns: repeat(#{size["cols"]}, minmax(0, 1fr)); } " <>
+          "##{grid_id} > .sortable-item { grid-column: var(--pk-c#{i}); " <>
+          "grid-row: var(--pk-r#{i}); display: var(--pk-d#{i}, flex); }"
+
+      if i == 0,
+        do: rules,
+        else: "@container pkboard (min-width: #{size["min_width"]}px) { #{rules} }"
+    end)
+  end
+
+  # A size's name, translated when it is one of the defaults.
+  @doc false
+  def layout_label(%{"name" => "Computer"}), do: gettext("Computer")
+  def layout_label(%{"name" => "iPad"}), do: gettext("iPad")
+  def layout_label(%{"name" => "Phone"}), do: gettext("Phone")
+  def layout_label(%{"name" => name}), do: name
+
+  defp layout_icon(%{"id" => "l1"}), do: "hero-computer-desktop"
+  defp layout_icon(%{"id" => "tablet"}), do: "hero-device-tablet"
+  defp layout_icon(%{"id" => "phone"}), do: "hero-device-phone-mobile"
+  defp layout_icon(_entry), do: "hero-tv"
+
+  defp layout_title(entry) do
+    cols = ngettext("%{count} column", "%{count} columns", entry["cols"])
+
+    screen =
+      case entry["min_width"] do
+        0 -> gettext("shown on the narrowest screens")
+        n when is_integer(n) -> gettext("shown on screens from %{px}px", px: n)
+        nil -> gettext("shown only when chosen")
+      end
+
+    "#{layout_label(entry)} · #{cols} · #{screen}"
+  end
+
+  # The first-paint twin of `DashboardGridFit.fit/0` (the bundle loads only
+  # once the page is live): from its own pane, size the rows before the
+  # browser paints. Same rule: grow from 25px up to 45px until the size's
+  # screenful fills the window; never shrink.
+  @doc false
+  def fit_now_js do
+    """
+    (function(p){try{var g=p&&p.querySelector('.pk-grid');if(!g)return;var b=p.querySelector('.pk-board');    var r=parseInt(p.getAttribute('data-fit-rows'),10);var z=p.getAttribute('data-fit-sizes');    if(z){var w=b?b.offsetWidth:0;z.split(',').forEach(function(x,i){var q=x.split(':');    if(i===0||w>=(parseInt(q[0],10)||0))r=parseInt(q[1],10)||0;});}    if(!r)return;var a=innerHeight-g.getBoundingClientRect().top-p.scrollTop-(parseFloat(getComputedStyle(p).paddingBottom)||0)-12;    var px=Math.max(25,Math.min(45,Math.floor(a/r)));if(!(px>0))return;    p.style.setProperty('--pk-row',px+'px');g.setAttribute('data-row-px',String(px));}catch(e){}})(document.currentScript&&document.currentScript.parentElement);
+    """
+  end
+
+  # The board's column template and real-px rows, plus (optionally) the cell
+  # guides as a CSS background — zero extra DOM.
   defp grid_style(cols, rows, show_grid_lines) do
+    row = Lattice.cell()
+
     base =
       "grid-template-columns: repeat(#{cols}, minmax(0, 1fr)); " <>
-        "grid-template-rows: repeat(#{rows}, minmax(0, 1fr));"
+        "grid-template-rows: repeat(#{rows}, var(--pk-row, #{row}px)); grid-auto-rows: var(--pk-row, #{row}px);"
 
     if show_grid_lines do
       # A dot at each cell corner, not hairlines — at this pitch full lines
-      # read as graph paper; dots stay calm. Pitch in fractions of the box,
-      # so the guides track the FITTED cell size exactly (the fit hook sizes
-      # the canvas natively — cells are only nominally 25px).
-      dot = "color-mix(in oklab, var(--color-base-content) 9%, transparent)"
+      # read as graph paper; dots stay calm.
+      dot = "color-mix(in oklab, var(--color-base-content) 14%, transparent)"
 
       base <>
         " background-image: radial-gradient(circle at 1px 1px, #{dot} 1px, transparent 1.4px);" <>
-        " background-size: calc(100% / #{cols}) calc(100% / #{rows});"
+        " background-size: calc(100% / #{cols}) var(--pk-row, #{row}px);"
     else
       base
     end
@@ -441,6 +747,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
           }
         }
       </style>
+      <PhoenixKitDashboards.Components.kit_styles />
       <div class="pk-free-spacer relative" style={"width: #{@cw}px; height: #{@ch}px;"}>
         <div
           id={"#{@id_prefix}dashboard-free-grid"}
@@ -476,6 +783,8 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   attr(:readonly, :boolean, default: false)
   attr(:id_prefix, :string, default: "")
   attr(:context, :map, default: %{})
+  # A viewer's "auto" board: the card's cell on every size, as CSS variables.
+  attr(:auto_vars, :string, default: nil)
 
   def widget_card(assigns) do
     widget = Registry.get(assigns.inst["widget_key"])
@@ -493,6 +802,11 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
       phx-hook={!@readonly && "DashboardResize"}
       class={[
         "sortable-item group/widget relative flex flex-col overflow-hidden rounded-lg border shadow-sm",
+        # Editing: the whole card is the drag handle for a mouse (the drag
+        # hooks ignore presses on links, buttons and fields inside it). Not
+        # `touch-none`: a finger on a card still scrolls the pane; on a touch
+        # screen the pill below (always shown there) is what drags.
+        not @readonly && [grip_class(@mode), "cursor-grab"],
         # The lattice is gapless — this margin IS the visual gap between cards.
         @mode == "grid" && "m-[2px]",
         if(@hidden?,
@@ -510,27 +824,34 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
       data-max-w={@limits.max_w}
       data-min-h={@limits.min_h}
       data-max-h={@limits.max_h}
-      style={if @mode == "free", do: free_placement_style(@inst), else: grid_area_style(@placement)}
+      style={
+        cond do
+          @mode == "free" -> free_placement_style(@inst)
+          @auto_vars -> @auto_vars <> " --pk-h: #{@limits.h};"
+          true -> grid_area_style(@placement)
+        end
+      }
     >
-      <%!-- The WHOLE top bar is the drag handle (the drag hooks ignore
-      pointer-downs on the buttons inside it); the grip icon is just the visual
-      affordance. Readonly (the project-tab viewer and the placed surfaces)
-      drops the bar and the resize grip; the card itself keeps its border,
-      shadow and background, so only the chrome goes, not the frame. --%>
+      <%!-- Editing: a small pill of controls in the top-right corner, shown
+      on hover or keyboard focus (always on a touch screen). It sits OVER the
+      widget, so the widget gets the card's full height while editing too —
+      the same box it has when viewed, so a list that fits in one fits in the
+      other — and it never covers the widget's title. The card itself is the
+      drag handle; the grip here is the visible cue. Readonly (the placed
+      surfaces and the project-tab viewer) has no pill and no resize grip. --%>
       <div
         :if={not @readonly}
         class={[
-          grip_class(@mode),
-          "pk-widget-chrome flex cursor-grab touch-none select-none items-center justify-between gap-1",
-          "border-b border-base-300 bg-base-200/40 px-1.5 py-1"
+          "pk-widget-chrome absolute right-1 top-1 z-20 flex touch-none select-none items-center gap-0.5",
+          "rounded-md border border-base-300 bg-base-100/95 px-0.5 shadow-sm backdrop-blur-sm",
+          "opacity-0 transition-opacity group-hover/widget:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
         ]}
-        title={grip_title(@mode)}
       >
-        <span class="px-1 text-base-content/30" aria-hidden="true">
-          <.icon name="hero-bars-2" class="w-4 h-4" />
+        <span class="px-0.5 text-base-content/40" aria-hidden="true" title={grip_title(@mode)}>
+          <.icon name="hero-arrows-pointing-out" class="w-3.5 h-3.5" />
         </span>
 
-        <div class="flex items-center gap-0.5 opacity-40 transition-opacity group-hover/widget:opacity-100">
+        <div class="flex items-center gap-0.5">
           <%!-- Pixel widgets may overlap; front/back makes the stacking deliberate. --%>
           <button
             :if={@mode == "free"}
@@ -590,8 +911,9 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
       </div>
       <div class={[
         "min-h-0 flex-1",
-        # ONE SCREENFUL, NOTHING SCROLLS: grid content self-fits (or clips) at
-        # its box; only pixel-canvas cards keep scroll as the escape hatch.
+        # No scroll inside a grid card: its box is a true `h * 25`px, and the
+        # content fits (or clips) to it; only pixel-canvas cards keep scroll
+        # as the escape hatch.
         if(@mode == "grid", do: "overflow-hidden", else: "overflow-auto")
       ]}>
         <.widget_body inst={@inst} scope={@scope} placement={@placement} context={@context} />
@@ -671,10 +993,10 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
 
     case {p["x"], p["y"]} do
       {x, y} when is_integer(x) and is_integer(y) ->
-        "grid-column: #{x + 1} / span #{w}; grid-row: #{y + 1} / span #{h};"
+        "grid-column: #{x + 1} / span #{w}; grid-row: #{y + 1} / span #{h}; --pk-h: #{h};"
 
       _ ->
-        "grid-column: span #{w}; grid-row: span #{h};"
+        "grid-column: span #{w}; grid-row: span #{h}; --pk-h: #{h};"
     end
   end
 
@@ -982,8 +1304,8 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   attr(:active_layout, :string, required: true)
   attr(:grid_placement, :map, default: nil)
   attr(:cols, :integer, required: true)
-  attr(:max_rows, :integer, required: true)
   attr(:bind_sources, :map, default: %{})
+  attr(:view, :string, default: nil, doc: "the view chosen in the form, while it is open")
 
   def settings_modal(assigns) do
     widget = Registry.get(assigns.instance["widget_key"])
@@ -1008,7 +1330,10 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
         grid_h: grid["h"],
         # 1-based for the form; the placement stores 0-based cells.
         grid_x: (grid["x"] || 0) + 1,
-        grid_y: (grid["y"] || 0) + 1
+        grid_y: (grid["y"] || 0) + 1,
+        # The view the form shows fields for: the one just picked in it, else
+        # the saved one — a field for another view hides as soon as you switch.
+        form_view: assigns.view || grid["view"] || assigns.instance["view"]
       )
 
     ~H"""
@@ -1097,7 +1422,9 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
               />
               <%!-- Column/Row maxima are HTML-permissive too: a tight max is
               computed from the CURRENT width, so "shrink + move right" in one
-              save would trip native validation. The server clamps exactly. --%>
+              save would trip native validation. The server clamps exactly. A
+              widget may sit below the size's own rows (the board grows), so
+              those are no maximum for Row either. --%>
               <.input
                 type="number"
                 name="x"
@@ -1111,7 +1438,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
                 name="y"
                 value={@grid_y}
                 min="1"
-                max={@max_rows}
+                max={max(Grid.max_rows(), @grid_y)}
                 label={gettext("Row")}
               />
             </div>
@@ -1136,10 +1463,17 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
           </div>
           <.settings_field
             :for={field <- (@widget && @widget.settings_schema) || []}
+            :if={field_for_view?(field, @form_view)}
             field={field}
             value={Map.get(@instance["settings"] || %{}, field.key)}
             bind={field[:context] && Binds.binds(@instance)[field[:context]]}
             source={field[:context] && @bind_sources[field[:context]]}
+          />
+          <.kept_settings
+            :if={@widget}
+            schema={@widget.settings_schema}
+            settings={@instance["settings"] || %{}}
+            view={@form_view}
           />
       </form>
 
@@ -1163,6 +1497,33 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
     </.modal>
     """
   end
+
+  # A field for other views is not shown but still posted, so saving in
+  # another view keeps it (the dial's numbers survive a switch to digital).
+  defp field_for_view?(%{views: views}, view) when is_list(views),
+    do: is_nil(view) or view in views
+
+  defp field_for_view?(_field, _view), do: true
+
+  attr(:schema, :list, required: true)
+  attr(:settings, :map, required: true)
+  attr(:view, :string, default: nil)
+
+  def kept_settings(assigns) do
+    ~H"""
+    <input
+      :for={field <- @schema}
+      :if={not field_for_view?(field, @view)}
+      type="hidden"
+      name={"settings[#{field.key}]"}
+      value={kept_value(field.type, Map.get(@settings, field.key, field.default))}
+    />
+    """
+  end
+
+  # An unset checkbox posts "false"; any other unset field posts empty.
+  defp kept_value(:boolean, v), do: to_string(v in [true, "true"])
+  defp kept_value(_type, v), do: to_string(v)
 
   # Generated from the widget type's settings_schema. Dynamic field names
   # (`settings[<key>]`) bind via raw name=/value= — core form components accept
@@ -1248,25 +1609,71 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   end
 
   def settings_field(%{field: %{type: :select}} = assigns) do
+    options = translate_options(assigns.field[:options] || [])
+    assigns = assign(assigns, :options, keep_stored(options, assigns.value))
+
     ~H"""
     <.select
       name={"settings[#{@field.key}]"}
       label={translate_catalog(@field[:label]) || @field.key}
       value={@value}
-      options={@field[:options] || []}
+      options={@options}
     />
     """
+  end
+
+  def settings_field(%{field: %{type: :datetime}, value: value} = assigns)
+      when is_binary(value) and byte_size(value) > 16 do
+    # A datetime-local input steps in minutes: a stored value with seconds
+    # would fail its validation and block the whole settings form.
+    settings_field(%{assigns | value: binary_part(value, 0, 16)})
   end
 
   def settings_field(assigns) do
     ~H"""
     <.input
-      type={if @field.type == :number, do: "number", else: "text"}
+      type={
+        case @field.type do
+          :number -> "number"
+          :datetime -> "datetime-local"
+          _ -> "text"
+        end
+      }
       name={"settings[#{@field.key}]"}
       label={translate_catalog(@field[:label]) || @field.key}
       value={@value}
     />
     """
+  end
+
+  # Option labels are catalog data like the field's label: translated at
+  # render (the catalog is built once, in no one's language). `{group,
+  # [options]}` is an option group (Phoenix's options_for_select), its name
+  # translated too; a plain string is both label and value, left as it is.
+  # A stored value the list no longer offers (a clock's "UTC+5:30", a zone
+  # outside the city list) is offered as itself, first. A <select> always
+  # submits, so without it the browser shows and saves the first option and
+  # one unrelated edit silently rewrites the stored value.
+  defp keep_stored(options, value) when is_binary(value) and value != "" do
+    if value in option_values(options), do: options, else: [{value, value} | options]
+  end
+
+  defp keep_stored(options, _value), do: options
+
+  defp option_values(options) do
+    Enum.flat_map(options, fn
+      {_group, list} when is_list(list) -> option_values(list)
+      {_label, value} -> [to_string(value)]
+      value -> [to_string(value)]
+    end)
+  end
+
+  defp translate_options(options) do
+    Enum.map(options, fn
+      {group, list} when is_list(list) -> {translate_catalog(group), translate_options(list)}
+      {label, value} -> {translate_catalog(label), value}
+      value -> value
+    end)
   end
 
   # An instance placed before context existed has no bind at all, and its

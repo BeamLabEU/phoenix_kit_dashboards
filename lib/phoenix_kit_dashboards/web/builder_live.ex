@@ -32,12 +32,13 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
   loop.
 
   Custom hooks (shipped via `js_sources/0`): `DashboardGridDrag` (grid cell
-  placement — the widget follows the drag cell-by-cell, never onto an occupied
-  spot), `DashboardCatalogDrag` (drag a widget type OUT of the catalog and drop
-  it on a grid cell or canvas point; a plain click still adds at the first free
-  spot), `DashboardFreeDrag` (free-canvas move via `left/top`) and
-  `DashboardResize` (corner grip `.pk-resize-handle` — px in free mode; cell-snap
-  clamped by neighbours in grid). The non-hook fallback is the Settings modal's
+  placement — the whole card is the handle; the other widgets make room live,
+  `Grid.settle/3`'s steps, so the preview is what the drop stores),
+  `DashboardCatalogDrag` (drag a widget type OUT of the catalog and drop it on a
+  grid cell or canvas point, the others making room the same way; a plain
+  click still adds at the first free spot), `DashboardFreeDrag` (free-canvas
+  move via `left/top`) and `DashboardResize` (corner grip `.pk-resize-handle` —
+  px in free mode; whole cells in grid, neighbours pushed). The non-hook fallback is the Settings modal's
   inputs (px size + X/Y position in free; cell size + Column/Row position in
   grid), all server-driven. Every layout-tweak handler is
   guarded so a hostile/malformed event can't crash or brick the builder.
@@ -76,7 +77,8 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
   @write_events ~w(add_widget add_widget_at add_widget_px remove_widget move_widget_grid
                    reorder_widgets add_layout rename_layout delete_layout set_dims fit_screen
                    cycle_view resize_widget_to move_widget_to restack_widget save_settings
-                   open_settings settings_changed start_rename_layout)
+                   open_settings settings_changed start_rename_layout tidy_layout
+                   reset_layout set_screen)
 
   # How often the host checks whether any live widget is due for a refresh.
   @refresh_tick_ms 1000
@@ -103,7 +105,9 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
      # The layout id currently in inline-rename mode (nil = none).
      |> assign(:renaming_layout, nil)
      # QoL: show the empty grid cells while designing (session-local toggle).
-     |> assign(:show_grid_lines, false)
+     # The guides show the field's extent while editing (Max's boss,
+     # 2026-12-01: "it wasn't clear that the whole field is filled up").
+     |> assign(:show_grid_lines, true)
      # PREVIEW CONTEXT. A dashboard is built here, in the library, before
      # anyone says where it will be shown — so a widget bound to "the one this
      # page is about" has nothing to resolve and would show its placeholder
@@ -254,8 +258,8 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
   end
 
   # A catalog entry dragged out and dropped on a grid cell (DashboardCatalogDrag).
-  # x/y are 0-based cells for the active layout_id; the context clamps + refuses an
-  # occupied spot (the hook only offers free cells).
+  # x/y are 0-based cells for the active layout_id; the context clamps, pins the
+  # new widget there and settles the rest around it.
   defp do_handle_event("add_widget_at", %{"key" => key, "x" => x, "y" => y}, socket)
        when is_binary(key) do
     with_offered_widget(socket, key, fn socket ->
@@ -305,9 +309,9 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
   end
 
   # Pushed by the DashboardGridDrag hook when a widget is dropped on a new cell
-  # (the active layout_id). x/y are 0-based grid cells; the context clamps to the layout
-  # and refuses an occupied spot (the hook never offers one — stale/crafted
-  # events only, so the error is a silent no-op).
+  # (the active layout_id). x/y are 0-based grid cells; the context clamps to the
+  # columns, pins the widget there and settles the rest around it — the same
+  # steps the hook previewed.
   defp do_handle_event("move_widget_grid", %{"id" => id, "x" => x, "y" => y}, socket)
        when is_binary(id) do
     apply_layout(
@@ -430,6 +434,46 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
     )
   end
 
+  # Tidy up: close every gap free placement left on this size.
+  defp do_handle_event("tidy_layout", _params, socket) do
+    apply_layout(
+      socket,
+      Dashboards.tidy_layout(socket.assigns.dashboard, socket.assigns.active_layout)
+    )
+  end
+
+  # Reset from Computer: this size follows its source again.
+  defp do_handle_event("reset_layout", _params, socket) do
+    apply_layout(
+      socket,
+      Dashboards.reset_layout(socket.assigns.dashboard, socket.assigns.active_layout)
+    )
+  end
+
+  # When a size is used: automatically from a board width, or only when
+  # chosen; and the width the builder previews it at.
+  defp do_handle_event("set_screen", params, socket) do
+    width = blank_px(params["width"])
+    entry = Dashboards.get_layout(socket.assigns.dashboard, socket.assigns.active_layout) || %{}
+
+    # Ticking "Show automatically" on a size that had no width yet starts
+    # it at its preview width (else a wall-TV-ish 1920px) — never at 0,
+    # which would take every narrow screen away from Phone.
+    min_width =
+      if params["auto"] == "true",
+        do: blank_px(params["min_width"]) || entry["width"] || 1920
+
+    apply_layout(
+      socket,
+      Dashboards.set_layout_screen(
+        socket.assigns.dashboard,
+        socket.assigns.active_layout,
+        min_width,
+        width
+      )
+    )
+  end
+
   # "Fit screen": the DashboardFitScreen hook reports the real screen pixels;
   # the layout becomes that screen's shape on the 25px lattice.
   defp do_handle_event("fit_screen", %{"w" => w, "h" => h}, socket) do
@@ -533,14 +577,25 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
     # dangling id in the assign (the modal render would crash on nil).
     if settings_instance_data(socket.assigns.dashboard, instance_id) do
       {:noreply,
-       assign(socket, settings_instance: instance_id, bind_sources: %{}, leaf_values: %{})}
+       assign(socket,
+         settings_instance: instance_id,
+         settings_view: nil,
+         bind_sources: %{},
+         leaf_values: %{}
+       )}
     else
       {:noreply, socket}
     end
   end
 
   defp do_handle_event("close_settings", _params, socket) do
-    {:noreply, assign(socket, settings_instance: nil, bind_sources: %{}, leaf_values: %{})}
+    {:noreply,
+     assign(socket,
+       settings_instance: nil,
+       settings_view: nil,
+       bind_sources: %{},
+       leaf_values: %{}
+     )}
   end
 
   defp do_handle_event("settings_changed", params, socket) do
@@ -550,7 +605,9 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
         _ -> %{}
       end
 
-    {:noreply, assign(socket, :bind_sources, sources)}
+    view = if is_binary(params["view"]) and params["view"] != "", do: params["view"]
+
+    {:noreply, assign(socket, bind_sources: sources, settings_view: view)}
   end
 
   defp do_handle_event("preview_as", %{"kind" => kind, "value" => value}, socket)
@@ -687,10 +744,8 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
          ) do
       {:ok, d1} ->
         # Settings/view are now persisted. Apply the grid position, THEN the
-        # size — resize fits against the neighbours at the widget's anchor, so
-        # it must run at the destination cell or a valid combined edit would be
-        # shrunk by the OLD neighbourhood. A failing geometry write (transient
-        # DB error, or a Column/Row pointing at an occupied spot) keeps the last
+        # size, each settling the layout around the widget. A failing geometry
+        # write (a transient DB error, a stale revision) keeps the last
         # successfully-saved dashboard rather than reverting to stale data.
         d2 =
           apply_or_keep(d1, &maybe_place(&1, instance_id, socket.assigns.active_layout, params))
@@ -1126,8 +1181,8 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
         active_layout={@active_layout}
         grid_placement={Dashboards.resolve_placement(@dashboard, @settings_instance, @active_layout)}
         cols={Dashboards.grid_cols(@dashboard, @active_layout)}
-        max_rows={Dashboards.grid_rows(@dashboard, @active_layout)}
         bind_sources={@bind_sources}
+        view={assigns[:settings_view]}
       />
     </div>
     """
@@ -1147,4 +1202,14 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
   end
 
   defp to_i(_v), do: 0
+
+  # A px field: nil when blank or unreadable.
+  defp blank_px(v) when is_binary(v) do
+    case Integer.parse(String.trim(v)) do
+      {n, _} when n >= 0 -> n
+      _ -> nil
+    end
+  end
+
+  defp blank_px(_v), do: nil
 end

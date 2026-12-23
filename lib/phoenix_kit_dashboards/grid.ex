@@ -3,18 +3,23 @@ defmodule PhoenixKitDashboards.Grid do
   Pure cell-placement math for **grid** dashboards.
 
   A grid widget occupies an explicit rectangle of cells — `x` (column, 0-based),
-  `y` (row, 0-based), spanning `w`×`h` — on a layout's lattice. Widgets
-  can sit anywhere (gaps are allowed, that's the point of the grid type) but
-  never overlap; these helpers are the single source of truth for what fits
-  where, shared by every placement mutation and by the render-time resolution
-  of layouts that predate explicit coordinates:
+  `y` (row, 0-based), spanning `w`×`h` — on a layout's lattice. Widgets never
+  overlap, and every write settles the layout (`settle/3`: the widget being
+  placed keeps its cell, what it lands on moves down, and everything else stays
+  where its owner put it — free placement; `pack_up/2` is the explicit "Tidy up"
+  that floats everything up); these helpers are the single source of truth for what
+  fits where, shared by every placement mutation and by the render-time
+  resolution of layouts that predate explicit coordinates:
 
     * `collides?/5` — would a rectangle overlap any placed widget?
     * `first_free/4` — the first free rectangle in reading order (row-major).
     * `compact/2` — pack a list of spans into explicit cells in list order
       (legacy/derived layouts: "reflow + compact").
-    * `fit_size/8` — clamp a requested resize so it grows until blocked by a
-      neighbour or the grid edge, never onto another widget.
+    * `settle/3` — resolve overlaps around the widget being placed (free
+      placement): every grid write goes through it, and so does the render.
+    * `pack_up/2` — float everything as high as it can go (the Tidy up action).
+    * `fit_size/8` — the retired grow-until-blocked resize clamp (a resize now
+      pushes its neighbours instead); kept as public API, unused here.
 
   Everything is integer cell math on plain string-keyed placement maps
   (`%{"x" => _, "y" => _, "w" => _, "h" => _}`) — no DOM, no DB. Stored `w`/`h`
@@ -202,5 +207,123 @@ defmodule PhoenixKitDashboards.Grid do
 
   defp largest_fitting(from, floor, fits?) do
     Enum.find(from..floor//-1, floor, fits?)
+  end
+
+  @doc """
+  Settle a layout around the widget being placed — **free placement** (Max,
+  2026-12-12: a clock dropped in the bottom-left corner must stay there, not
+  float up to its neighbour).
+
+  `items` are `{id, placement}` pairs. The widget named `pinned` (the one
+  being dragged, resized or dropped in; `nil` for none) keeps the cell it was
+  given, clamped into the columns. Every other widget, in reading order of
+  its CURRENT cell (`y`, `x`, then its id), keeps its cell unless something
+  already placed overlaps it; then it moves DOWN to the first free row in its
+  own columns. Nothing ever moves up, so gaps the owner left stay —
+  `pack_up/2` (Tidy up) closes them on request.
+
+  Returns the pairs in the input order with integer `"x"`/`"y"`/`"w"`/`"h"`.
+  Pure and deterministic: `priv/static/assets/phoenix_kit_dashboards.js`
+  `settle` runs the same steps for the drag preview, and both are checked
+  against the same cases (`test/js/settle_cases.json`), so what the preview
+  shows is what the server stores.
+  """
+  @spec settle([{String.t(), map()}], pos_integer(), String.t() | nil) :: [{String.t(), map()}]
+  def settle(items, cols, pinned \\ nil) when is_list(items) do
+    {norm, pins, rest} = split_pinned(items, cols, pinned)
+    placed = Enum.reduce(rest, pins, fn item, acc -> [sink(item, acc) | acc] end)
+    in_input_order(norm, placed)
+  end
+
+  @doc """
+  Pack a layout: every widget, in reading order, floats as high as it can in
+  its own columns, so the board has no holes — the builder's **Tidy up**.
+  Same contract as `settle/3` (and the JS `pack`, same shared cases).
+  """
+  @spec pack_up([{String.t(), map()}], pos_integer()) :: [{String.t(), map()}]
+  def pack_up(items, cols) when is_list(items) do
+    {norm, [], rest} = split_pinned(items, cols, nil)
+    # Twice: a widget that rose past an earlier one changes the reading order.
+    placed = Enum.reduce(rest, [], fn item, acc -> [rise(item, acc) | acc] end)
+    floated = Enum.reduce(sort_reading(placed), [], fn item, acc -> [rise(item, acc) | acc] end)
+    in_input_order(norm, floated)
+  end
+
+  # Each widget is tracked by its POSITION in `items`, so even duplicate ids
+  # (tampered data) each keep their own cell. `rest` comes in reading order
+  # of the rows as GIVEN, before `normalize/2` caps them: a long phone board
+  # reaches past the cap, and ordering its capped rows would shuffle the end.
+  defp split_pinned(items, cols, pinned) do
+    norm =
+      items
+      |> Enum.with_index()
+      |> Enum.map(fn {{id, p}, i} -> {i, id, normalize(p, cols)} end)
+
+    pin = pinned && Enum.find_value(norm, fn {i, id, _p} -> id == pinned && i end)
+    {pins, rest} = Enum.split_with(norm, fn {i, _id, _p} -> i == pin end)
+    rows = items |> Enum.with_index() |> Map.new(fn {{_id, p}, i} -> {i, given_row(p)} end)
+    {norm, pins, Enum.sort_by(rest, fn {i, id, p} -> {rows[i], p["x"], id, i} end)}
+  end
+
+  defp in_input_order(norm, placed) do
+    by_index = Map.new(placed, fn {i, _id, p} -> {i, p} end)
+    Enum.map(norm, fn {i, id, _p} -> {id, Map.fetch!(by_index, i)} end)
+  end
+
+  defp given_row(p), do: p["y"] |> Lattice.to_int(0) |> max(0)
+
+  # Integer spans inside the columns; y never negative.
+  defp normalize(p, cols) do
+    w = p["w"] |> Lattice.to_int(1) |> max(1) |> min(cols)
+    h = p["h"] |> Lattice.to_int(1) |> max(1) |> min(@max_rows)
+    x = p["x"] |> Lattice.to_int(0) |> Lattice.clamp(0, cols - w)
+    y = p["y"] |> Lattice.to_int(0) |> Lattice.clamp(0, @max_rows - h)
+    Map.merge(p, %{"x" => x, "y" => y, "w" => w, "h" => h})
+  end
+
+  # Reading order; ties (only possible between overlapping input cells) by
+  # id, then by position. Ids are compared as binaries — the JS compares
+  # UTF-16 code units, which agree for the ASCII (UUID) ids layouts carry.
+  defp sort_reading(items), do: Enum.sort_by(items, fn {i, id, p} -> {p["y"], p["x"], id, i} end)
+
+  # The highest row in the widget's own columns where it overlaps nothing in
+  # `placed`. That row is 0 or the bottom edge of a placed widget sharing its
+  # columns (one row higher would still overlap that widget), and the
+  # deepest such edge is always free — so trying those few rows, in order,
+  # finds it without any row cap.
+  defp rise({i, id, p}, placed) do
+    others = Enum.map(placed, fn {_i, _id, q} -> q end)
+    %{"x" => x, "w" => w, "h" => h} = p
+
+    candidates =
+      others
+      |> Enum.filter(fn q -> q["x"] < x + w and x < q["x"] + q["w"] end)
+      |> Enum.map(fn q -> q["y"] + q["h"] end)
+      |> then(&[0 | &1])
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    y = Enum.find(candidates, fn y -> not collides?(x, y, w, h, others) end)
+    {i, id, Map.put(p, "y", y)}
+  end
+
+  # The first row AT OR BELOW the widget's own where it overlaps nothing in
+  # `placed`: its own row, or the bottom edge of a placed widget sharing its
+  # columns (the deepest such edge is always free).
+  defp sink({i, id, p}, placed) do
+    others = Enum.map(placed, fn {_i, _id, q} -> q end)
+    %{"x" => x, "y" => y0, "w" => w, "h" => h} = p
+
+    candidates =
+      others
+      |> Enum.filter(fn q -> q["x"] < x + w and x < q["x"] + q["w"] end)
+      |> Enum.map(fn q -> q["y"] + q["h"] end)
+      |> Enum.filter(&(&1 > y0))
+      |> then(&[y0 | &1])
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    y = Enum.find(candidates, fn y -> not collides?(x, y, w, h, others) end)
+    {i, id, Map.put(p, "y", y)}
   end
 end

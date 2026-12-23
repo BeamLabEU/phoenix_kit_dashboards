@@ -184,7 +184,9 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
 
         placements =
           dashboard
-          |> Dashboards.resolve_items(socket.assigns.active_layout)
+          |> Dashboards.resolve_items(
+            Layouts.render_layout_id(dashboard, socket.assigns.active_layout)
+          )
           |> Map.new(fn {item, p} -> {item["id"], p} end)
 
         context = socket.assigns.context
@@ -251,7 +253,7 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
           <h3 class="font-semibold">{@dashboard.title}</h3>
         </div>
         <form
-          :if={length(Layouts.layouts(@dashboard)) > 1}
+          :if={@mode == "grid" and length(Layouts.layouts(@dashboard)) > 1}
           id={"#{@id_prefix}layout-form"}
           phx-change="select_layout"
           class="shrink-0"
@@ -261,12 +263,15 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
             class="select select-sm select-bordered"
             aria-label={gettext("Layout")}
           >
+            <option value="auto" selected={@active_layout == "auto"}>
+              {gettext("Fits the screen")}
+            </option>
             <option
               :for={entry <- Layouts.layouts(@dashboard)}
               value={entry["id"]}
               selected={entry["id"] == @active_layout}
             >
-              {entry["name"]}
+              {PhoenixKitDashboards.Web.BuilderComponents.layout_label(entry)}
             </option>
           </select>
         </form>
@@ -304,11 +309,9 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
         {gettext("The dashboard pinned to this project is not shared — only shared dashboards can be pinned here.")}
       </.empty_note>
 
-      <div
-        :if={@state == :ok and @mode == "grid"}
-        class="flex flex-col overflow-hidden rounded-lg border border-base-200"
-        style={"height: min(75vh, #{@design_h + 40}px);"}
-      >
+      <%!-- The board grows with its widgets and the page scrolls (zai,
+      2026-12-01: a fixed min(75vh) box clipped a grown board mid-row). --%>
+      <div :if={@state == :ok and @mode == "grid"} class="flex flex-col">
         <.grid_mode
           dashboard={@dashboard}
           scope={@phoenix_kit_current_scope}

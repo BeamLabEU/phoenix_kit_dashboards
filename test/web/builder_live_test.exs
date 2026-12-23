@@ -5,6 +5,7 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
   alias PhoenixKitDashboards.Dashboards
   alias PhoenixKitDashboards.Layout
   alias PhoenixKitDashboards.Paths
+  alias PhoenixKitDashboards.Web.BuilderComponents
 
   defp sign_in(conn) do
     user = user_fixture()
@@ -100,6 +101,7 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
       html = render_hook(view, "add_widget_at", %{"key" => "core.note", "x" => 6, "y" => 3})
 
+      # Exactly the cell it was dropped on (free placement).
       assert [inst] = Dashboards.get(dashboard.uuid).layout
       assert %{"x" => 6, "y" => 3} = Layout.placement(inst, "l1")
       assert html =~ ~s(grid-column: 7 / span)
@@ -150,26 +152,68 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       # The grid pane renders even with zero widgets (hint floats over it)...
       assert html =~ ~s(id="dashboard-grid")
       assert html =~ "Add widgets from the panel"
-      # ...so the Show-grid toggle works on an empty board too.
-      assert render_click(view, "toggle_grid_lines", %{}) =~ "radial-gradient"
+      # ...with its guides on by default (they show the field's extent), and
+      # the Show-grid toggle works on an empty board too.
+      assert html =~ "radial-gradient"
+      refute render_click(view, "toggle_grid_lines", %{}) =~ "radial-gradient"
     end
 
-    test "the Show-grid toggle renders cell guides (off by default)", %{conn: conn} do
+    test "the Show-grid toggle renders cell guides (on by default while editing)", %{
+      conn: conn
+    } do
       {conn, user} = sign_in(conn)
       dashboard = fixture_dashboard(user.uuid)
       {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
 
+      # On by default: they show the extent of the field being edited (Max's
+      # boss, 2026-12-01: "it wasn't clear that the whole field is filled up").
+      # A CSS dot lattice — a column's width across, a real 25px row down —
+      # with zero extra DOM.
       {:ok, view, html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
-      refute html =~ "radial-gradient"
-
-      # Guides are a CSS dot lattice pitched in box fractions, so they track
-      # the FITTED cell size — zero extra DOM (per-cell divs would be
-      # thousands of nodes on the fine lattice).
-      on_html = render_click(view, "toggle_grid_lines", %{})
-      assert on_html =~ "radial-gradient"
-      assert on_html =~ "background-size: calc(100% / 64) calc(100% / 36)"
+      assert html =~ "radial-gradient"
+      assert html =~ "background-size: calc(100% / 64) var(--pk-row, 25px)"
 
       refute render_click(view, "toggle_grid_lines", %{}) =~ "radial-gradient"
+      assert render_click(view, "toggle_grid_lines", %{}) =~ "radial-gradient"
+    end
+
+    # Max's boss, 2026-12-01: the fixed-screen artboard shrank (text cut
+    # mid-row) or floated with "lots of space around it".
+    test "the board fills the width, rows are a real 25px, spare rows give drop room", %{
+      conn: conn
+    } do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
+      [%{"id" => note}] = dashboard.layout
+      {:ok, dashboard} = Dashboards.resize_widget(dashboard, note, "l1", 16, 20)
+
+      {:ok, view, html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+
+      # The size's own height (Computer: 30 rows of 25px), not the widget's
+      # extent plus a growing band; columns divide the width.
+      assert html =~ ~s(data-row-px="25")
+      assert html =~ "grid-template-columns: repeat(64, minmax(0, 1fr))"
+      assert html =~ "grid-template-rows: repeat(30, var(--pk-row, 25px))"
+
+      # A drop low on the board does not make it taller (Max, 2026-12-13).
+      html = render_hook(view, "move_widget_grid", %{"id" => note, "x" => 0, "y" => 8})
+      assert html =~ "grid-template-rows: repeat(30, var(--pk-row, 25px))"
+
+      # Rows is a setting; a widget lower than the asked height keeps the board that tall.
+      html = render_change(view, "set_dims", %{"cols" => "64", "rows" => "48"})
+      assert html =~ "grid-template-rows: repeat(48, var(--pk-row, 25px))"
+      html = render_change(view, "set_dims", %{"cols" => "64", "rows" => "10"})
+      assert html =~ "grid-template-rows: repeat(28, var(--pk-row, 25px))"
+      refute html =~ "pk-grid-scale-canvas"
+
+      # The phone is its own size now (a tab), not a one-column stack.
+      refute html =~ "@container pkboard (max-width: 639px)"
+      assert html =~ "--pk-h: 20;"
+
+      # The whole card is the drag handle; the controls are an overlay pill.
+      assert html =~ ~r/class="sortable-item[^"]*pk-drag-handle/
+      assert html =~ "pk-widget-chrome absolute right-1 top-1"
     end
 
     test "renders the server grid with the cell-drag hook, not gridstack", %{conn: conn} do
@@ -202,11 +246,59 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       assert html =~ "DashboardGridFit"
       assert html =~ ~s(phx-hook="DashboardGridDrag")
       assert html =~ ~s(phx-hook="DashboardResize")
-      # The layout tab strip with the default layout + the add button.
-      assert html =~ "Layout 1"
+      # The size tabs (Computer, iPad, Phone) + the add button + Tidy up.
+      assert html =~ "Computer" and html =~ "iPad" and html =~ "Phone"
       assert html =~ ~s(phx-click="add_layout")
+      assert html =~ ~s(phx-click="tidy_layout")
       # Catalog starts hidden.
       assert html =~ ~r/id="dashboard-catalog"[^>]*style="display: none"/
+    end
+
+    test "Screens: show a custom size automatically, from its width; Tidy up; Reset", %{
+      conn: conn
+    } do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
+      [%{"id" => note}] = dashboard.layout
+      {:ok, dashboard, entry} = Dashboards.add_layout(dashboard, "l1")
+
+      {:ok, view, _html} =
+        live(conn, "/en/admin/dashboards/#{dashboard.uuid}?layout=#{entry["id"]}")
+
+      # Ticked with no width yet: never 0 (that would take phones from Phone).
+      render_change(view, "set_screen", %{"auto" => "true", "width" => ""})
+
+      assert %{"min_width" => 1920} =
+               Dashboards.get_layout(Dashboards.get(dashboard.uuid), entry["id"])
+
+      render_change(view, "set_screen", %{
+        "auto" => "true",
+        "min_width" => "2400",
+        "width" => "1280"
+      })
+
+      assert %{"min_width" => 2400, "width" => 1280} =
+               Dashboards.get_layout(Dashboards.get(dashboard.uuid), entry["id"])
+
+      # Unticked: only when chosen.
+      render_change(view, "set_screen", %{"width" => "1280"})
+
+      assert %{"min_width" => nil} =
+               Dashboards.get_layout(Dashboards.get(dashboard.uuid), entry["id"])
+
+      render_hook(view, "move_widget_grid", %{"id" => note, "x" => 0, "y" => 12})
+
+      assert %{"y" => 12} =
+               Dashboards.resolve_placement(Dashboards.get(dashboard.uuid), note, entry["id"])
+
+      render_click(view, "tidy_layout", %{})
+
+      assert %{"y" => 0} =
+               Dashboards.resolve_placement(Dashboards.get(dashboard.uuid), note, entry["id"])
+
+      render_click(view, "reset_layout", %{})
+      refute get_in(hd(Dashboards.get(dashboard.uuid).layout), ["bp", entry["id"]])
     end
 
     test "the ?layout= deep link opens that layout; unknown ids fall back", %{conn: conn} do
@@ -236,7 +328,7 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
 
       # "+" creates a copy of the active layout and drops into rename mode.
       html = render_click(view, "add_layout", %{})
-      assert html =~ "Layout 2"
+      assert html =~ "Size 1"
       assert html =~ ~s(phx-submit="rename_layout")
 
       new_id =
@@ -253,6 +345,8 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       assert html =~ ~s(data-cols="64")
 
       # The last layout is protected.
+      render_click(view, "delete_layout", %{"id" => "tablet"})
+      render_click(view, "delete_layout", %{"id" => "phone"})
       html = render_click(view, "delete_layout", %{"id" => "l1"})
       assert html =~ "at least one layout"
 
@@ -287,22 +381,22 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
 
       {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
 
-      # Anywhere on the grid — including below a gap.
+      # Dropped at row 10 in column 2, clear of the clock (16..28 × 0..8):
+      # the note stays exactly there.
       html = render_hook(view, "move_widget_grid", %{"id" => a, "x" => 2, "y" => 10})
+      saved = Dashboards.get(dashboard.uuid)
 
-      assert %{"x" => 2, "y" => 10} =
-               Layout.placement(hd(Dashboards.get(dashboard.uuid).layout), "l1")
-
+      assert %{"x" => 2, "y" => 10} = Dashboards.resolve_placement(saved, a, "l1")
+      assert %{"y" => 0} = Dashboards.resolve_placement(saved, b, "l1")
       assert html =~ ~s(grid-column: 3 / span)
       assert html =~ ~s(grid-row: 11 / span)
 
-      # An occupied spot is refused (crafted event; the hook never offers one).
-      render_hook(view, "move_widget_grid", %{"id" => b, "x" => 2, "y" => 10})
-
-      refute match?(
-               %{"x" => 2, "y" => 10},
-               Dashboards.resolve_placement(Dashboards.get(dashboard.uuid), b, "l1")
-             )
+      # Dropping the clock onto the note is never refused (Max's boss,
+      # 2026-12-01): the clock takes the spot and the note moves below it.
+      render_hook(view, "move_widget_grid", %{"id" => b, "x" => 2, "y" => 8})
+      saved = Dashboards.get(dashboard.uuid)
+      assert %{"x" => 2, "y" => 8} = Dashboards.resolve_placement(saved, b, "l1")
+      assert %{"x" => 2, "y" => 16} = Dashboards.resolve_placement(saved, a, "l1")
     end
 
     test "resize_widget_to sets an absolute span (corner-drag), clamped", %{conn: conn} do
@@ -316,10 +410,11 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       render_hook(view, "resize_widget_to", %{"id" => id, "w" => 8, "h" => 5})
       assert %{"w" => 8, "h" => 5} = grid(dashboard.uuid)
 
-      # An out-of-range span is clamped to the SCREENFUL, never persisted raw.
+      # An out-of-range span is clamped (columns, the grid's row cap), never
+      # persisted raw.
       render_hook(view, "resize_widget_to", %{"id" => id, "w" => 999, "h" => 999})
       %{"w" => w, "h" => h} = grid(dashboard.uuid)
-      assert w <= 64 and h <= 36
+      assert w <= 64 and h <= 160
     end
 
     test "each widget card carries the resize hook + min/max bounds for the drag", %{conn: conn} do
@@ -439,6 +534,57 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       assert %{"fx" => 120, "fy" => 80, "fw" => 300, "fh" => 200} = pixel(dashboard.uuid)
     end
 
+    test "the settings of a widget below the size's rows can still be saved", %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
+      [%{"id" => id}] = dashboard.layout
+      {:ok, dashboard} = Dashboards.place_widget_grid(dashboard, id, "l1", 0, 50)
+      assert Dashboards.grid_rows(dashboard, "l1") < 50
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+      view |> element("button[phx-click='open_settings'][phx-value-id='#{id}']") |> render_click()
+
+      # The browser refuses to submit a number above its input's max.
+      row = view |> element("form[phx-submit='save_settings'] input[name='y']") |> render()
+      assert [_, value] = Regex.run(~r/value="(\d+)"/, row)
+      assert [_, max] = Regex.run(~r/max="(\d+)"/, row)
+      assert value == "51"
+      assert String.to_integer(max) >= 51
+    end
+
+    test "a setting for another view is posted back unchanged, an empty one as empty" do
+      schema = [
+        %{key: "note", type: :string, default: nil, views: ["other"]},
+        %{key: "flag", type: :boolean, default: nil, views: ["other"]},
+        %{key: "limit", type: :number, default: 5, views: ["other"]}
+      ]
+
+      posted = fn settings ->
+        html =
+          render_component(
+            &BuilderComponents.kept_settings/1,
+            schema: schema,
+            settings: settings,
+            view: "shown"
+          )
+
+        for input <- LazyHTML.query(LazyHTML.from_fragment(html), "input"), into: %{} do
+          [name] = LazyHTML.attribute(input, "name")
+          {name, input |> LazyHTML.attribute("value") |> List.first() || ""}
+        end
+      end
+
+      assert posted.(%{}) == %{
+               "settings[note]" => "",
+               "settings[flag]" => "false",
+               "settings[limit]" => "5"
+             }
+
+      assert %{"settings[note]" => "hi", "settings[flag]" => "true"} =
+               posted.(%{"note" => "hi", "flag" => true})
+    end
+
     test "move_widget_to places a widget at an absolute px position (drag hook)", %{conn: conn} do
       {conn, user} = sign_in(conn)
       dashboard = fixture_dashboard(user.uuid, %{config: %{"type" => "pixel"}})
@@ -485,14 +631,29 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
   end
 
   describe "live refresh" do
+    # A widget the server refreshes every second (the clock no longer does:
+    # its browser keeps the time). Registered as a host provider here.
+    setup do
+      Application.put_env(:phoenix_kit_dashboards, :widget_providers, [
+        PhoenixKitDashboards.Test.TickerWidget
+      ])
+
+      PhoenixKitDashboards.Registry.refresh()
+
+      on_exit(fn ->
+        Application.delete_env(:phoenix_kit_dashboards, :widget_providers)
+        PhoenixKitDashboards.Registry.refresh()
+      end)
+    end
+
     test "a refresh tick re-renders live widgets without crashing", %{conn: conn} do
       {conn, user} = sign_in(conn)
       dashboard = fixture_dashboard(user.uuid)
-      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.clock")
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "test.ticker")
 
       {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
 
-      # Drive the periodic tick directly; the clock widget must re-render live.
+      # Drive the periodic tick directly; the ticker must re-render live.
       send(view.pid, :refresh_tick)
       html = render(view)
       assert html =~ ~r/\d{2}:\d{2}:\d{2}/
@@ -501,8 +662,8 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
     test "the tick actually advances a live widget — clocks must not freeze", %{conn: conn} do
       {conn, user} = sign_in(conn)
       dashboard = fixture_dashboard(user.uuid)
-      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.clock")
-      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.clock")
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "test.ticker")
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "test.ticker")
 
       {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
 
@@ -524,7 +685,7 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
     test "tab-visibility pause/resume are handled and don't crash the view", %{conn: conn} do
       {conn, user} = sign_in(conn)
       dashboard = fixture_dashboard(user.uuid)
-      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.clock")
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "test.ticker")
 
       {:ok, view, html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
 
@@ -537,13 +698,92 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       assert render_hook(view, "refresh_pause", %{}) =~ ~r/\d{2}:\d{2}:\d{2}/
       assert render_hook(view, "refresh_resume", %{}) =~ ~r/\d{2}:\d{2}:\d{2}/
 
-      # A tick after resume still refreshes the clock (loop restarted).
+      # A tick after resume still refreshes the ticker (loop restarted).
       send(view.pid, :refresh_tick)
       assert render(view) =~ ~r/\d{2}:\d{2}:\d{2}/
     end
   end
 
   describe "settings modal" do
+    test "a :datetime field is a date-and-time input holding the wall time", %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.countdown")
+      [%{"id" => id}] = dashboard.layout
+
+      # Seconds (not from the input itself) are shown as minutes: the input
+      # steps in minutes and would block the form.
+      {:ok, _} =
+        Dashboards.update_widget_settings(dashboard, id, %{"target" => "2026-12-24T18:00:30"})
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+
+      html =
+        view
+        |> element("button[phx-click='open_settings'][phx-value-id='#{id}']")
+        |> render_click()
+
+      assert html =~
+               ~r/type="datetime-local"[^>]*name="settings\[target\]"|name="settings\[target\]"[^>]*type="datetime-local"/
+
+      assert html =~ ~s(value="2026-12-24T18:00")
+    end
+
+    test "a stored value the select does not list is kept, not replaced by the first option",
+         %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.clock")
+      [%{"id" => id}] = dashboard.layout
+
+      {:ok, _} =
+        Dashboards.update_widget_settings(dashboard, id, %{"timezone" => "UTC+5:30"})
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+
+      html =
+        view
+        |> element("button[phx-click='open_settings'][phx-value-id='#{id}']")
+        |> render_click()
+
+      assert html =~
+               ~r/<option selected[^>]*value="UTC\+5:30"|<option[^>]*value="UTC\+5:30"[^>]*selected/
+    end
+
+    test "a setting for one view shows only in that view and survives the others (Max, 2026-12-21)",
+         %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.clock")
+      [%{"id" => id}] = dashboard.layout
+      {:ok, _} = Dashboards.update_widget_settings(dashboard, id, %{"numbers" => true})
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+
+      html =
+        view
+        |> element("button[phx-click='open_settings'][phx-value-id='#{id}']")
+        |> render_click()
+
+      # Not analog: no "Numbers on the dial" box, but its value rides along.
+      refute html =~ ~r/type="checkbox"[^>]*name="settings\[numbers\]"/
+      assert html =~ ~r/<input[^>]*type="hidden"[^>]*name="settings\[numbers\]"[^>]*value="true"/
+
+      # Picking analog in the form shows it at once.
+      html = view |> element("#widget-settings-form") |> render_change(%{"view" => "analog"})
+      assert html =~ ~r/type="checkbox"[^>]*name="settings\[numbers\]"/
+
+      # Saving in another view keeps the dial's numbers.
+      view |> element("#widget-settings-form") |> render_change(%{"view" => "digital"})
+
+      view
+      |> form("#widget-settings-form", %{"view" => "digital"})
+      |> render_submit()
+
+      [inst] = Dashboards.get(dashboard.uuid).layout
+      assert inst["settings"]["numbers"] in [true, "true"]
+    end
+
     test "opens and saves settings + view through the UI", %{conn: conn} do
       {conn, user} = sign_in(conn)
       dashboard = fixture_dashboard(user.uuid)
@@ -679,10 +919,10 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
           end)
         )
 
-      # Without a stored placement the widget packs at its DEFAULT span (16x8) —
-      # layouts are independent, there is no cross-layout derivation.
+      # Without a stored placement the widget is derived from Computer (the
+      # same 64 columns here, so the same 10x5).
       packed = Dashboards.resolve_placement(dashboard, id, layout_id)
-      assert %{"w" => 16, "h" => 8} = packed
+      assert %{"w" => 10, "h" => 5} = packed
 
       {:ok, view, _html} =
         live(conn, "/en/admin/dashboards/#{dashboard.uuid}?layout=#{layout_id}")

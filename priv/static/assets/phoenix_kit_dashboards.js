@@ -10,8 +10,9 @@
 //   DashboardCatalogDrag — drag a widget type out of the catalog onto the canvas
 //   DashboardFreeDrag    — pixel-canvas move (left/top px)
 //   DashboardResize      — corner resize (cells in grid, px in pixel mode)
-//   DashboardGridFit / DashboardFreeFit / DashboardFitScreen / DashboardFullscreen
-//                        — fit-scaling, fit-to-screen, and fullscreen helpers
+//   DashboardFreeFit / DashboardFitScreen / DashboardFullscreen
+//                        — pixel-canvas fit, fit-to-screen, and fullscreen helpers
+//   DashboardGridFit     — grows a grid board's rows to fill a tall window
 //   DashboardVisibility  — reports viewport width so a dashboard mounts fitted
 window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
 
@@ -95,8 +96,462 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
     return { w: Math.max(w, 1), h: Math.max(h, 1) };
   }
 
+  // Push and compact — the client half of `PhoenixKitDashboards.Grid.settle/3`,
+  // step for step, so the drag preview is exactly what the server stores.
+  // `items` are {id, x, y, w, h}; `pinned` (an id or null) keeps the cell it
+  // was given; every other widget, in reading order of its current cell (y,
+  // x, id), takes the highest free row in its own columns; then everything
+  // floats as high as it can. Returns new objects in the input order.
+  var MAX_ROWS = 160;
+
+  function toInt(v, d) {
+    var n = typeof v === "number" ? v : parseInt(v, 10);
+    return isFinite(n) ? Math.trunc(n) : d;
+  }
+
+  // Free placement (Grid.settle/3): the pinned widget keeps its cell; every
+  // other one, in reading order, keeps its cell unless something placed
+  // overlaps it, then moves DOWN to the first free row in its columns.
+  function settle(items, cols, pinned) {
+    var g = gridPrep(items, cols, pinned);
+    var placed = g.pin ? [g.pin] : [];
+    g.rest.forEach(function (it) {
+      placed.push(drop(it, placed, false));
+    });
+    return g.inOrder(placed);
+  }
+
+  // Tidy up (Grid.pack_up/2): everything floats as high as it can, in
+  // reading order, so the board has no holes.
+  function packUp(items, cols) {
+    var g = gridPrep(items, cols, null);
+    // Twice: a widget that rose past an earlier one changes the reading order.
+    var placed = [];
+    g.rest.forEach(function (it) {
+      placed.push(drop(it, placed, true));
+    });
+    var floated = [];
+    placed.slice().sort(byReading).forEach(function (it) {
+      floated.push(drop(it, floated, true));
+    });
+    return g.inOrder(floated);
+  }
+
+  function gridPrep(items, cols, pinned) {
+    // Tracked by POSITION in `items` (`i`), so duplicate ids keep their own
+    // cells — as the server does.
+    var norm = items.map(function (it, i) {
+      var w = Math.min(Math.max(toInt(it.w, 1), 1), cols);
+      var h = Math.min(Math.max(toInt(it.h, 1), 1), MAX_ROWS);
+      var x = Math.min(Math.max(toInt(it.x, 0), 0), cols - w);
+      var y = Math.min(Math.max(toInt(it.y, 0), 0), MAX_ROWS - h);
+      return { i: i, id: it.id, x: x, y: y, w: w, h: h };
+    });
+    var pin = null;
+    var rest = [];
+    norm.forEach(function (it) {
+      if (pin === null && pinned != null && it.id === pinned) pin = it;
+      else rest.push(it);
+    });
+    // In reading order of the rows as GIVEN, before the cap above: a long
+    // phone board reaches past it, and ordering its capped rows would shuffle
+    // the end (the server's split_pinned does the same).
+    var rows = items.map(function (it) { return Math.max(toInt(it.y, 0), 0); });
+    rest.sort(function (a, b) { return rows[a.i] - rows[b.i] || byCell(a, b); });
+    return {
+      pin: pin,
+      rest: rest,
+      inOrder: function (placed) {
+        var byIndex = [];
+        placed.forEach(function (it) {
+          byIndex[it.i] = { id: it.id, x: it.x, y: it.y, w: it.w, h: it.h };
+        });
+        return byIndex;
+      }
+    };
+  }
+
+  // Reading order; ties (only between overlapping input cells) by id, then
+  // position. JS compares UTF-16 code units where the server compares
+  // binaries; they agree for the ASCII (UUID) ids layouts carry.
+  function byReading(a, b) {
+    if (a.y !== b.y) return a.y - b.y;
+    return byCell(a, b);
+  }
+
+  function byCell(a, b) {
+    if (a.x !== b.x) return a.x - b.x;
+    if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+    return a.i - b.i;
+  }
+
+  // The first free row in the widget's own columns: from the top (`up`, the
+  // server's `rise`) or from its own row down (the server's `sink`). The
+  // candidates are that start row and the bottom edges of placed widgets
+  // sharing its columns; the deepest such edge is always free.
+  function drop(it, placed, up) {
+    var cands = [up ? 0 : it.y];
+    placed.forEach(function (q) {
+      var edge = q.y + q.h;
+      if (q.x < it.x + it.w && it.x < q.x + q.w && (up || edge > it.y)) cands.push(edge);
+    });
+    cands.sort(function (a, b) {
+      return a - b;
+    });
+    for (var k = 0; k < cands.length; k++) {
+      if (!rectsOverlap(it.x, cands[k], it.w, it.h, placed)) {
+        return { i: it.i, id: it.id, x: it.x, y: cands[k], w: it.w, h: it.h };
+      }
+    }
+    return it;
+  }
+
+  // ── Live time (pure; the DashboardLiveTime / DashboardClockFace hooks below
+  // use these). The BROWSER keeps the time: Intl carries the whole IANA zone
+  // database, daylight saving included, so a city zone works without the
+  // server having one.
+  //
+  // A zone config is {tz: "Europe/Tallinn"} (an IANA name), {tz: undefined}
+  // (the viewer's own) or {offset: minutes} (a fixed offset — what clocks
+  // stored before city zones; formatted in UTC from a shifted instant).
+
+  var ltFormatters = {};
+
+  // One cached Intl.DateTimeFormat per (locale, options): building one is the
+  // expensive part. An unknown zone throws RangeError — the viewer's own zone
+  // stands in, and `fallback` says so.
+  function ltFormatter(locale, opts) {
+    var key = (locale || "") + "|" + JSON.stringify(opts);
+    if (ltFormatters[key]) return ltFormatters[key];
+    var fmt;
+    var fallback = false;
+    try {
+      fmt = new Intl.DateTimeFormat(locale || undefined, opts);
+    } catch (e) {
+      var o = {};
+      for (var k in opts) if (k !== "timeZone") o[k] = opts[k];
+      try {
+        fmt = new Intl.DateTimeFormat(locale || undefined, o);
+      } catch (e2) {
+        // An option this engine does not know (Safari before 15.4 has no
+        // timeZoneName "shortOffset"): no formatter; the caller does without.
+        try {
+          fmt = new Intl.DateTimeFormat(undefined, o);
+        } catch (e3) {
+          fmt = null;
+        }
+      }
+      fallback = true;
+    }
+    ltFormatters[key] = { fmt: fmt, fallback: fallback };
+    return ltFormatters[key];
+  }
+
+  function ltOffsetLabel(minutes) {
+    if (!minutes) return "GMT";
+    var a = Math.abs(minutes);
+    var h = Math.floor(a / 60);
+    var m = a % 60;
+    return "GMT" + (minutes < 0 ? "-" : "+") + h + (m ? ":" + (m < 10 ? "0" : "") + m : "");
+  }
+
+  // The parts a widget shows, at epoch `ms`, in `zone`, for `locale` and
+  // `hourCycle` ("auto" | "24h" | "12h"): {hm, sec, period, dateShort,
+  // dateLong, offset, fallback}. `hm` is hours + the locale's separator +
+  // minutes; `sec` the separator + seconds; `period` the day period or "".
+  function ltParts(ms, zone, locale, hourCycle) {
+    var fixed = zone && typeof zone.offset === "number";
+    var at = new Date(fixed ? ms + zone.offset * 60000 : ms);
+    var tz = fixed ? "UTC" : zone && zone.tz;
+    var base = tz ? { timeZone: tz } : {};
+
+    var timeOpts = Object.assign({ hour: "2-digit", minute: "2-digit", second: "2-digit" }, base);
+    if (hourCycle === "24h") timeOpts.hourCycle = "h23";
+    if (hourCycle === "12h") timeOpts.hourCycle = "h12";
+    var t = ltFormatter(locale, timeOpts);
+    var parts = t.fmt.formatToParts(at);
+
+    // The locale's own pattern, kept: hours … minutes is `hm`, what follows
+    // up to (and after) the seconds is `sec` — "18 h 30" + " min 45 s" in
+    // fr-CA, "18:30" + ":45" in most. A day period stays apart, and some
+    // languages (ko, zh) put it FIRST.
+    var hm = "";
+    var sec = "";
+    var period = "";
+    var periodFirst = false;
+    var stage = 0; // 0 before the hour, 1 hours…minutes, 2 after the minutes
+    parts.forEach(function (p, i) {
+      var next = parts[i + 1];
+      if (p.type === "dayPeriod") {
+        period = p.value;
+        if (stage === 0) periodFirst = true;
+        return;
+      }
+      if (p.type === "literal" && next && next.type === "dayPeriod") return;
+      if (p.type === "literal" && stage === 0) return;
+      if (p.type === "hour") stage = 1;
+      if (stage === 1) {
+        hm += p.value;
+        if (p.type === "minute") stage = 2;
+      } else if (stage === 2) {
+        sec += p.value;
+      }
+    });
+
+    var short = ltFormatter(locale, Object.assign({ day: "numeric", month: "short" }, base));
+    var long = ltFormatter(
+      locale,
+      Object.assign({ weekday: "long", day: "numeric", month: "long" }, base)
+    );
+
+    var offset = "";
+    if (fixed) {
+      offset = ltOffsetLabel(zone.offset);
+    } else {
+      try {
+        var z = ltFormatter(locale, Object.assign({ timeZoneName: "shortOffset" }, base));
+        if (z.fmt) {
+          z.fmt.formatToParts(at).forEach(function (p) {
+            if (p.type === "timeZoneName") offset = p.value;
+          });
+        }
+      } catch (_e) {}
+    }
+
+    return {
+      hm: hm.trim(),
+      sec: sec.replace(/\s+$/, ""),
+      period: period,
+      periodFirst: periodFirst,
+      dateShort: short.fmt.format(at),
+      dateLong: long.fmt.format(at),
+      offset: offset,
+      fallback: t.fallback
+    };
+  }
+
+  // The dial's phase at epoch `ms` in `zone`: seconds into the half-day, the
+  // hour and the minute (fractions kept, so the second hand starts exactly).
+  function faceVars(ms, zone) {
+    var fixed = zone && typeof zone.offset === "number";
+    var at = new Date(fixed ? ms + zone.offset * 60000 : ms);
+    var tz = fixed ? "UTC" : zone && zone.tz;
+    var f = ltFormatter("en-US", {
+      hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23",
+      timeZone: tz || undefined
+    });
+    var h = 0, m = 0, s = 0;
+    f.fmt.formatToParts(at).forEach(function (p) {
+      if (p.type === "hour") h = parseInt(p.value, 10) % 24;
+      if (p.type === "minute") m = parseInt(p.value, 10);
+      if (p.type === "second") s = parseInt(p.value, 10);
+    });
+    var frac = (ms % 1000) / 1000;
+    var secs = s + frac;
+    return {
+      h: (h % 12) * 3600 + m * 60 + secs,
+      m: m * 60 + secs,
+      s: secs
+    };
+  }
+
+  // The locale to format in: the page's language (so names read in the UI's
+  // language), with the browser's region when it speaks the same language —
+  // "en" + "en-GB" formats as en-GB (24-hour, day before month), not as
+  // en-US.
+  function ltLocale(page, browser) {
+    if (!page) return browser || undefined;
+    var base = String(page).toLowerCase().split(/[-_]/)[0];
+    if (browser && String(browser).toLowerCase().split(/[-_]/)[0] === base) return browser;
+    return page;
+  }
+
+  // The zone config an element carries: data-zone "local" | an IANA name |
+  // "offset" (with data-offset minutes).
+  function ltZone(el) {
+    var z = el.getAttribute("data-zone");
+    if (z === "offset") return { offset: parseInt(el.getAttribute("data-offset"), 10) || 0 };
+    if (!z || z === "local") return { tz: undefined };
+    return { tz: z };
+  }
+
+  // ── Times relative to the viewer, and to an instant ─────────────────────
+
+  // The wall clock in `zone` at epoch `ms`: {y, mo, d, h, mi, s} (24-hour).
+  function ltWall(ms, zone) {
+    var fixed = zone && typeof zone.offset === "number";
+    var at = new Date(fixed ? ms + zone.offset * 60000 : ms);
+    var tz = fixed ? "UTC" : zone && zone.tz;
+    var f = ltFormatter("en-US", {
+      year: "numeric", month: "numeric", day: "numeric",
+      hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23",
+      timeZone: tz || undefined
+    });
+    var w = { y: 1970, mo: 1, d: 1, h: 0, mi: 0, s: 0 };
+    f.fmt.formatToParts(at).forEach(function (p) {
+      var v = parseInt(p.value, 10);
+      if (p.type === "year") w.y = v;
+      else if (p.type === "month") w.mo = v;
+      else if (p.type === "day") w.d = v;
+      else if (p.type === "hour") w.h = v % 24;
+      else if (p.type === "minute") w.mi = v;
+      else if (p.type === "second") w.s = v;
+    });
+    return w;
+  }
+
+  // The zone's offset from UTC at `ms`, in minutes (DST-aware).
+  function ltZoneOffset(ms, zone) {
+    if (zone && typeof zone.offset === "number") return zone.offset;
+    var w = ltWall(ms, zone);
+    var asUtc = Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s);
+    return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60000);
+  }
+
+  // A wall time "2026-12-24T18:00[:ss]" in `zone`, as an epoch instant — how
+  // a countdown's target, stored as the clock on the wall where it happens,
+  // becomes a moment. Null for anything else.
+  function ltWallToMs(wall, zone) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(wall || ""));
+    if (!m) return null;
+    var asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+    if (zone && typeof zone.offset === "number") return asUtc - zone.offset * 60000;
+    if (!zone || !zone.tz) {
+      return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+    }
+    // The offsets a day either side are the two this wall time can have.
+    // Ambiguous (autumn, it happens twice): the earlier, as the server and
+    // JavaScript's Date choose. Missing (spring): the offset from before the
+    // change, which moves it forward by the change, as Date does.
+    var before = ltZoneOffset(asUtc - 86400000, zone);
+    var after = ltZoneOffset(asUtc + 86400000, zone);
+    var fits = [before, after]
+      .map(function (off) { return asUtc - off * 60000; })
+      .filter(function (t) {
+        var w = ltWall(t, zone);
+        return Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s) === asUtc;
+      });
+    if (fits.length) return Math.min.apply(null, fits);
+    return asUtc - before * 60000;
+  }
+
+  // Whole days between the zone's date and the viewer's own date at `ms`:
+  // 1 when it is already tomorrow there.
+  function ltDayDiff(ms, zone) {
+    var w = ltWall(ms, zone);
+    var here = new Date(ms);
+    var there = Date.UTC(w.y, w.mo - 1, w.d);
+    var mine = Date.UTC(here.getFullYear(), here.getMonth(), here.getDate());
+    return Math.round((there - mine) / 86400000);
+  }
+
+  // "tomorrow" / "yesterday" in the viewer's language; "" for today.
+  function ltDayLabel(diff, locale) {
+    if (!diff) return "";
+    try {
+      return new Intl.RelativeTimeFormat(locale || undefined, { numeric: "auto" }).format(diff, "day");
+    } catch (_e) {
+      return (diff > 0 ? "+" : "") + diff + "d";
+    }
+  }
+
+  // The zone's lead over the viewer, "+7h" / "−5.5h"; "" when none.
+  function ltDiffLabel(minutes, locale) {
+    if (!minutes) return "";
+    var hours = Math.round((minutes / 60) * 100) / 100;
+    try {
+      return new Intl.NumberFormat(locale || undefined, {
+        style: "unit", unit: "hour", unitDisplay: "narrow", signDisplay: "exceptZero",
+        maximumFractionDigits: 2
+      }).format(hours);
+    } catch (_e) {
+      return (hours > 0 ? "+" : "") + hours + "h";
+    }
+  }
+
+  // The time from `ms` to `toMs` (or since it, once past): {past, days,
+  // daysLong "12 days", daysShort "12d", hm "04:03", sec ":12"}.
+  function ltCountdown(ms, toMs, locale) {
+    var diff = Math.floor(toMs / 1000) - Math.floor(ms / 1000);
+    var past = diff < 0;
+    var t = Math.abs(diff);
+    var days = Math.floor(t / 86400);
+    var h = Math.floor((t % 86400) / 3600);
+    var mi = Math.floor((t % 3600) / 60);
+    var s = t % 60;
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var unit = function (display) {
+      try {
+        return new Intl.NumberFormat(locale || undefined, { style: "unit", unit: "day", unitDisplay: display }).format(days);
+      } catch (_e) {
+        return days + (display === "long" ? " days" : "d");
+      }
+    };
+    return {
+      past: past,
+      days: days,
+      daysLong: days ? unit("long") : "",
+      daysShort: days ? unit("narrow") : "",
+      hm: pad(h) + ":" + pad(mi),
+      sec: ":" + pad(s)
+    };
+  }
+
+  // "5 minutes ago" / "in 2 hours" / "now", in the viewer's language.
+  function ltRelative(ms, atMs, locale) {
+    var d = Math.round((atMs - ms) / 1000);
+    var a = Math.abs(d);
+    var steps = [[60, "second", 1], [3600, "minute", 60], [86400, "hour", 3600],
+      [2592000, "day", 86400], [31536000, "month", 2592000], [Infinity, "year", 31536000]];
+    var unit = "second";
+    var div = 1;
+    for (var i = 0; i < steps.length; i++) {
+      if (a < steps[i][0]) { unit = steps[i][1]; div = steps[i][2]; break; }
+    }
+    // Rounded by size, so 90 minutes is "2 hours" both ahead and ago.
+    var v = unit === "second" && a < 45 ? 0 : (d < 0 ? -1 : 1) * Math.round(a / div);
+    try {
+      return new Intl.RelativeTimeFormat(locale || undefined, { numeric: "auto" }).format(v, unit);
+    } catch (_e) {
+      return v + " " + unit;
+    }
+  }
+
+  // A fixed instant's date and time, "Fri, 24 December, 18:00".
+  function ltDateTime(ms, zone, locale, hourCycle) {
+    var fixed = zone && typeof zone.offset === "number";
+    var at = new Date(fixed ? ms + zone.offset * 60000 : ms);
+    var tz = fixed ? "UTC" : zone && zone.tz;
+    var o = { weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" };
+    if (tz) o.timeZone = tz;
+    if (hourCycle === "24h") o.hourCycle = "h23";
+    if (hourCycle === "12h") o.hourCycle = "h12";
+    var f = ltFormatter(locale, o);
+    return f.fmt ? f.fmt.format(at) : at.toISOString();
+  }
+
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { rectsOverlap: rectsOverlap, fitSpan: fitSpan };
+    module.exports = {
+    pkFitRow: pkFitRow,
+    pkFitRowsFor: pkFitRowsFor,
+      rectsOverlap: rectsOverlap,
+      fitSpan: fitSpan,
+      settle: settle,
+      packUp: packUp,
+      ltParts: ltParts,
+      faceVars: faceVars,
+      ltOffsetLabel: ltOffsetLabel,
+      ltLocale: ltLocale,
+      ltWall: ltWall,
+      ltZoneOffset: ltZoneOffset,
+      ltWallToMs: ltWallToMs,
+      ltDayDiff: ltDayDiff,
+      ltDayLabel: ltDayLabel,
+      ltDiffLabel: ltDiffLabel,
+      ltCountdown: ltCountdown,
+      ltRelative: ltRelative,
+      ltDateTime: ltDateTime
+    };
   }
 
   window.PhoenixKitDashboardsHooks.DashboardFreeDrag = {
@@ -272,7 +727,15 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
 
     destroyed() {
       if (this._onDown) this.el.removeEventListener("pointerdown", this._onDown);
+      var mid = !!this._onMove;
       this.stopTracking();
+      // Torn down mid-resize (the card removed): the neighbours it pushed go
+      // back to their own cells (grok, 2026-12-01).
+      if (mid) {
+        (this.siblings || []).forEach(function (s) {
+          s.el.setAttribute("style", s.style);
+        });
+      }
     },
 
     intVal(name, fallback) {
@@ -292,29 +755,45 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       return n * stride - gap;
     },
 
-    // The snapped + fitted cell size for a raw px request: nearest whole cells,
-    // clamped to the widget's min/max — and to what FITS at the widget's cell
-    // anchor (grid edge / nearest neighbour), mirroring the server's
-    // Grid.fit_size so the preview, the final style, and the persisted result
-    // all agree. Width fits first (at the pre-drag height), then height at the
-    // fitted width.
+    // The snapped cell size for a raw px request: nearest whole cells, clamped
+    // to the widget's min/max and to the columns left from its own column —
+    // never cut short by a neighbour (the neighbours make room: see
+    // pushPreview). Mirrors the server's resize_widget/5.
     fitCells(wpx, hpx) {
-      var w = Math.max(this.minW, Math.min(this.maxW, Math.round((wpx + this.gapX) / this.strideX)));
-      var h = Math.max(this.minH, Math.min(this.maxH, Math.round((hpx + this.gapY) / this.strideY)));
-      if (isNaN(this.gridX) || isNaN(this.gridY)) return { w: w, h: h };
+      var room = isNaN(this.gridX) ? this.maxW : Math.max(this.cols - this.gridX, 1);
+      var maxW = Math.min(this.maxW, room);
+      var minW = Math.min(this.minW, room);
+      var w = Math.max(minW, Math.min(maxW, Math.round((wpx + this.gapX) / this.strideX)));
+      // Not past the board's bottom (it keeps its height while you resize).
+      var room = isNaN(this.gridY) ? 160 : Math.max(this.maxRows() - this.gridY, 1);
+      var maxH = Math.min(this.maxH, 160, room);
+      var h = Math.max(Math.min(this.minH, maxH), Math.min(maxH, Math.round((hpx + this.gapY) / this.strideY)));
+      return { w: w, h: h };
+    },
 
-      return fitSpan(
-        w,
-        h,
-        this.gridX,
-        this.gridY,
-        this.cols,
-        this.maxRows(),
-        this.minW,
-        this.minH,
-        this.startH,
-        this.blockers
-      );
+    // Grid: the layout the server will store for this size — the card keeps
+    // its cell, the others settle around it (the same `settle` as the drag).
+    // Neighbours move live; the card's own final row is returned for the drop.
+    pushPreview(w, h) {
+      if (!this.siblings || isNaN(this.gridX) || isNaN(this.gridY)) return null;
+      var id = this.el.getAttribute("data-id");
+      var items = this.siblings.map(function (s) {
+        return { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h };
+      });
+      items.push({ id: id, x: this.gridX, y: this.gridY, w: w, h: h });
+      var out = settle(items, this.cols, id);
+      var mine = null;
+      for (var i = 0; i < out.length; i++) {
+        var p = out[i];
+        if (p.id === id) {
+          mine = p;
+          continue;
+        }
+        var sib = this.siblingsById[p.id];
+        sib.el.style.gridColumn = p.x + 1 + " / span " + p.w;
+        sib.el.style.gridRow = p.y + 1 + " / span " + p.h;
+      }
+      return mine;
     },
 
     // Highlight the whole-cell rectangle the widget will snap to (grid resize), so
@@ -344,6 +823,7 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       el.style.width = this.spanPx(w, this.strideX, this.gapX) + "px";
       el.style.height = this.spanPx(h, this.strideY, this.gapY) + "px";
       el.textContent = w + " × " + h;
+      this.pushPreview(w, h);
     },
 
     clearSnapPreview() {
@@ -403,23 +883,28 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
         this.maxPxW = this.spanPx(this.maxW, this.strideX, this.gapX);
         this.minPxH = this.spanPx(this.minH, this.strideY, this.gapY);
         this.maxPxH = this.spanPx(this.maxH, this.strideY, this.gapY);
-        // Explicit cell anchor + the other widgets' cells: the snap target must
-        // GROW UNTIL BLOCKED by a neighbour or the grid edge (mirrors the
-        // server's Grid.fit_size), and the final style keeps the x/y anchor.
+        // Explicit cell anchor + the other widgets' cells and styles: the
+        // neighbours are pushed live (pushPreview) and restored on a cancel.
         this.gridX = parseInt(card.getAttribute("data-x"), 10);
         this.gridY = parseInt(card.getAttribute("data-y"), 10);
         this.cols = parent ? parseInt(parent.getAttribute("data-cols"), 10) || 12 : 12;
-        this.blockers = [];
+        this.siblings = [];
+        this.siblingsById = {};
         if (parent && !isNaN(this.gridX) && !isNaN(this.gridY)) {
           var sibs = parent.querySelectorAll(".sortable-item[data-id]");
           for (var i = 0; i < sibs.length; i++) {
             if (sibs[i] === card) continue;
-            this.blockers.push({
+            var sib = {
+              el: sibs[i],
+              id: sibs[i].getAttribute("data-id"),
+              style: sibs[i].getAttribute("style") || "",
               x: parseInt(sibs[i].getAttribute("data-x"), 10) || 0,
               y: parseInt(sibs[i].getAttribute("data-y"), 10) || 0,
               w: parseInt(sibs[i].getAttribute("data-w"), 10) || 1,
               h: parseInt(sibs[i].getAttribute("data-h"), 10) || 1
-            });
+            };
+            this.siblings.push(sib);
+            this.siblingsById[sib.id] = sib;
           }
         }
       }
@@ -485,17 +970,18 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
         return;
       }
 
-      // Grid: snap to the nearest whole cell that FITS (fitCells — grid edge +
-      // neighbours) and swap the drag's px size for the snapped span, keeping
-      // the explicit x/y anchor.
+      // Grid: snap to the nearest whole cells and swap the drag's px size for
+      // the snapped span; the layout settles exactly as the server will store
+      // it (the card keeps its column; it may only rise into free rows).
       var fitted = this.fitCells(pxW, pxH);
       var w = fitted.w;
       var h = fitted.h;
+      var mine = this.pushPreview(w, h);
       card.style.width = "";
       card.style.height = "";
       if (!isNaN(this.gridX) && !isNaN(this.gridY)) {
         card.style.gridColumn = this.gridX + 1 + " / span " + w;
-        card.style.gridRow = this.gridY + 1 + " / span " + h;
+        card.style.gridRow = (mine ? mine.y : this.gridY) + 1 + " / span " + h;
       } else {
         card.style.gridColumn = "span " + w;
         card.style.gridRow = "span " + h;
@@ -512,6 +998,9 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       this.stopTracking();
       this.el.setAttribute("style", this.origStyle || "");
       this.el.classList.remove("pk-resizing");
+      (this.siblings || []).forEach(function (s) {
+        s.el.setAttribute("style", s.style);
+      });
     },
 
     stopTracking() {
@@ -575,7 +1064,9 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
 
     destroyed() {
       if (this._onDown) this.el.removeEventListener("pointerdown", this._onDown);
+      var mid = !!this.item;
       this.finish();
+      if (mid) this.restore();
     },
 
     intVal(el, name, fallback) {
@@ -583,21 +1074,29 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       return isNaN(v) ? fallback : v;
     },
 
-    // Per-cell stride + per-axis scale from the live grid, so cell math holds
-    // at any fit-scale and lattice size. The lattice is GAPLESS with explicit
-    // template rows — strides come straight from the grid's dimensions.
+    // Per-cell stride from the live grid: columns divide the board's width,
+    // rows are a real `data-row-px` (the board grows downward rather than
+    // shrinking). The scale terms stay for a host that transforms the page.
     metrics() {
       var cols = this.intVal(this.el, "data-cols", 64);
       var rows = this.intVal(this.el, "data-max-rows", 36);
+      var rowPx = this.intVal(this.el, "data-row-px", 0);
       var rect = this.el.getBoundingClientRect();
       return {
         cols: cols,
         maxRows: rows,
         strideX: this.el.offsetWidth / cols,
-        strideY: this.el.offsetHeight / rows,
+        strideY: rowPx || this.el.offsetHeight / rows,
         scaleX: this.el.offsetWidth ? rect.width / this.el.offsetWidth : 1,
         scaleY: this.el.offsetHeight ? rect.height / this.el.offsetHeight : 1
       };
+    },
+
+    // A phone-width board is one column in reading order (CSS): cells mean
+    // nothing there, so nothing is dragged.
+    singleColumn() {
+      var t = getComputedStyle(this.el).gridTemplateColumns || "";
+      return t.trim().split(/\s+/).length <= 1;
     },
 
     startDrag(e, item) {
@@ -605,26 +1104,38 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       // A 0-size grid (hidden pane, pre-layout) would divide into NaN cells —
       // refuse the drag instead of pushing nonsense placements.
       if (!this.el.offsetWidth || !this.el.offsetHeight) return;
+      if (this.singleColumn()) return;
       this.item = item;
+      this.id = item.getAttribute("data-id");
       this.pointerId = e.pointerId;
       this.m = this.metrics();
       this.w = this.intVal(item, "data-w", 4);
       this.h = this.intVal(item, "data-h", 2);
       this.origin = { x: this.intVal(item, "data-x", 0), y: this.intVal(item, "data-y", 0) };
-      this.pos = { x: this.origin.x, y: this.origin.y };
-      this.origStyle = item.getAttribute("style") || "";
+      this.target = { x: this.origin.x, y: this.origin.y };
+      // Per gesture: a press-and-release with no move must never push the
+      // previous drag's verdict (grok, 2026-12-01).
+      this.changed = false;
+      this.previewed = false;
 
-      // Cell occupancy of every OTHER widget (server renders data-x/-y on all).
-      this.blockers = [];
+      // Every widget's cell and style (the server renders data-x/-y on all):
+      // the preview re-settles them all on each cell change, and a cancel
+      // puts every style back.
+      this.cards = [];
+      this.cardsById = {};
       var sibs = this.el.querySelectorAll(".sortable-item[data-id]");
       for (var i = 0; i < sibs.length; i++) {
-        if (sibs[i] === item) continue;
-        this.blockers.push({
+        var c = {
+          el: sibs[i],
+          id: sibs[i].getAttribute("data-id"),
+          style: sibs[i].getAttribute("style") || "",
           x: this.intVal(sibs[i], "data-x", 0),
           y: this.intVal(sibs[i], "data-y", 0),
           w: this.intVal(sibs[i], "data-w", 1),
           h: this.intVal(sibs[i], "data-h", 1)
-        });
+        };
+        this.cards.push(c);
+        this.cardsById[c.id] = c;
       }
 
       var rect = item.getBoundingClientRect();
@@ -711,14 +1222,11 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       document.addEventListener("pointercancel", this._onCancel);
     },
 
-    collides(x, y) {
-      return rectsOverlap(x, y, this.w, this.h, this.blockers);
-    },
-
-    // The cell under the CLONE's top-left corner (the box the user is placing),
-    // in unscaled grid coordinates. The preview only moves onto a legal spot:
-    // in-bounds and collision-free — otherwise it stays at the last valid cell,
-    // so what you see is always exactly what a drop commits.
+    // The cell under the CLONE's top-left corner (the box the user is
+    // placing), in grid coordinates. ANY cell is a target: the dragged widget
+    // is pinned there and the rest settle around it (`settle`, the same steps
+    // as the server's Grid.settle/3) — the other widgets move live, so the
+    // preview is exactly the layout a drop stores. Nothing is ever refused.
     track() {
       var gridRect = this.el.getBoundingClientRect();
       var cloneRect = this.clone.getBoundingClientRect();
@@ -728,33 +1236,55 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       var tx = Math.round(cssLeft / this.m.strideX);
       var ty = Math.round(cssTop / this.m.strideY);
       tx = Math.max(0, Math.min(this.m.cols - this.w, tx));
-      // Mirror the server's row cap (Grid.max_rows).
-      ty = Math.max(0, Math.min(this.m.maxRows - this.h, ty));
+      // Inside the board: it keeps its height while you drag (the size's
+      // rows, or lower if a widget already is).
+      ty = Math.max(0, Math.min(Math.max(this.m.maxRows, this.h) - this.h, ty));
 
-      if ((tx !== this.pos.x || ty !== this.pos.y) && !this.collides(tx, ty)) {
-        this.pos = { x: tx, y: ty };
-        this.item.style.gridColumn = tx + 1 + " / span " + this.w;
-        this.item.style.gridRow = ty + 1 + " / span " + this.h;
+      if (tx === this.target.x && ty === this.target.y && this.previewed) return;
+      this.target = { x: tx, y: ty };
+      this.previewed = true;
+
+      var id = this.id;
+      var items = this.cards.map(function (c) {
+        return c.id === id
+          ? { id: c.id, x: tx, y: ty, w: c.w, h: c.h }
+          : { id: c.id, x: c.x, y: c.y, w: c.w, h: c.h };
+      });
+      var out = settle(items, this.m.cols, id);
+      var changed = false;
+      for (var i = 0; i < out.length; i++) {
+        var p = out[i];
+        var c = this.cardsById[p.id];
+        if (p.x !== c.x || p.y !== c.y) changed = true;
+        c.el.style.gridColumn = p.x + 1 + " / span " + p.w;
+        c.el.style.gridRow = p.y + 1 + " / span " + p.h;
       }
+      this.changed = changed;
     },
 
     drop() {
       var item = this.item;
-      var moved = item && (this.pos.x !== this.origin.x || this.pos.y !== this.origin.y);
-      var pos = this.pos;
+      var target = this.target;
+      var changed = this.changed;
       this.finish();
-      if (!item || !moved) return;
-      item.setAttribute("data-x", pos.x);
-      item.setAttribute("data-y", pos.y);
-      this.pushEvent("move_widget_grid", { id: item.getAttribute("data-id"), x: pos.x, y: pos.y });
+      if (!item || !changed) {
+        if (item) this.restore();
+        return;
+      }
+      this.pushEvent("move_widget_grid", { id: this.id, x: target.x, y: target.y });
+    },
+
+    // Every card back to its pre-drag style (a cancelled or empty gesture).
+    restore() {
+      (this.cards || []).forEach(function (c) {
+        c.el.setAttribute("style", c.style);
+      });
     },
 
     // Cancelled gesture: back to the pre-drag placement.
     cancel() {
-      var item = this.item;
-      var origStyle = this.origStyle;
       this.finish();
-      if (item) item.setAttribute("style", origStyle);
+      this.restore();
     },
 
     finish() {
@@ -770,6 +1300,7 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
         this.clone.remove();
         this.clone = null;
       }
+      this.previewed = false;
       if (this.item) {
         // Keep the (possibly moved) grid placement; drop only the drag styling.
         this.item.style.opacity = "";
@@ -828,7 +1359,9 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
     destroyed() {
       if (this._onDown) this.el.removeEventListener("pointerdown", this._onDown);
       if (this._onClick) this.el.removeEventListener("click", this._onClick, true);
+      var mid = this.dragging;
       this.cleanup();
+      if (mid) this.restoreCards();
     },
 
     arm(e, entry) {
@@ -907,22 +1440,28 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       if (this.grid) {
         var cols = parseInt(this.grid.getAttribute("data-cols"), 10) || 64;
         var rows = parseInt(this.grid.getAttribute("data-max-rows"), 10) || 36;
+        var rowPx = parseInt(this.grid.getAttribute("data-row-px"), 10) || 0;
         var rect0 = this.grid.getBoundingClientRect();
         this.m = {
           cols: cols,
           maxRows: rows,
           strideX: this.grid.offsetWidth / cols,
-          strideY: this.grid.offsetHeight / rows,
+          strideY: rowPx || this.grid.offsetHeight / rows,
           scaleX: this.grid.offsetWidth ? rect0.width / this.grid.offsetWidth : 1,
           scaleY: this.grid.offsetHeight ? rect0.height / this.grid.offsetHeight : 1
         };
         this.w = Math.min(this.defW, cols);
         // Clamp height like the server does — the preview must match the drop.
-        this.h = Math.min(this.defH, rows);
-        this.blockers = [];
+        this.h = Math.min(this.defH, 160);
+        // The placed widgets and their styles: they make room live while the
+        // new one is held over the board, and go back when it leaves.
+        this.cards = [];
         var sibs = this.grid.querySelectorAll(".sortable-item[data-id]");
         for (var i = 0; i < sibs.length; i++) {
-          this.blockers.push({
+          this.cards.push({
+            el: sibs[i],
+            id: sibs[i].getAttribute("data-id"),
+            style: sibs[i].getAttribute("style") || "",
             x: parseInt(sibs[i].getAttribute("data-x"), 10) || 0,
             y: parseInt(sibs[i].getAttribute("data-y"), 10) || 0,
             w: parseInt(sibs[i].getAttribute("data-w"), 10) || 1,
@@ -964,14 +1503,11 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       document.body.style.cursor = "grabbing";
     },
 
-    collides(x, y) {
-      return rectsOverlap(x, y, this.w, this.h, this.blockers);
-    },
-
-    // The would-be placement under the pointer. Only a FREE, in-pane spot is a
-    // target (shown as a dashed footprint in the grid); anything else — outside
-    // the drop pane, back over the catalog, or an occupied cell — clears it, so
-    // a drop is exactly "place where the preview shows" or a cancel.
+    // The would-be placement under the pointer. Any cell of the board is a
+    // target: the new widget is pinned there and the placed ones settle
+    // around it (`settle`, as the server's add_widget_at does), shown live
+    // with a dashed footprint where it will land. Outside the board, or back
+    // over the catalog, there is no target and everything goes back.
     track(ev) {
       // Whether the pointer is over the (still-visible) catalog panel. Use rect
       // math, NOT ev.target.closest(): on touch the pointerdown target keeps
@@ -1012,13 +1548,20 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
         var tx = Math.floor((ev.clientX - rect.left) / this.m.scaleX / this.m.strideX);
         var ty = Math.floor((ev.clientY - rect.top) / this.m.scaleY / this.m.strideY);
         tx = Math.max(0, Math.min(this.m.cols - this.w, tx));
-        ty = Math.max(0, Math.min(this.m.maxRows - this.h, ty));
-        if (this.collides(tx, ty)) {
-          this.target = null;
-          this.hidePreview();
-        } else {
+        ty = Math.max(0, Math.min(Math.max(this.m.maxRows, this.h) - this.h, ty));
+        if (!this.target || this.target.x !== tx || this.target.y !== ty) {
           this.target = { x: tx, y: ty };
-          this.showGridPreview(tx, ty);
+          var items = this.cards.map(function (c) {
+            return { id: c.id, x: c.x, y: c.y, w: c.w, h: c.h };
+          });
+          items.push({ id: "\u0000new", x: tx, y: ty, w: this.w, h: this.h });
+          var out = settle(items, this.m.cols, "\u0000new");
+          var mine = out[out.length - 1];
+          for (var i = 0; i < this.cards.length; i++) {
+            this.cards[i].el.style.gridColumn = out[i].x + 1 + " / span " + out[i].w;
+            this.cards[i].el.style.gridRow = out[i].y + 1 + " / span " + out[i].h;
+          }
+          this.showGridPreview(mine.x, mine.y);
         }
       } else if (this.canvas) {
         var crect = this.canvas.getBoundingClientRect();
@@ -1063,6 +1606,13 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
 
     hidePreview() {
       if (this.preview) this.preview.style.display = "none";
+      this.restoreCards();
+    },
+
+    restoreCards() {
+      (this.cards || []).forEach(function (c) {
+        c.el.setAttribute("style", c.style);
+      });
     },
 
     drop() {
@@ -1084,6 +1634,7 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
     cancel() {
       if (this.dragging) this.suppressUntil = performance.now() + 350;
       this.cleanup();
+      this.restoreCards();
     },
 
     cleanup() {
@@ -1195,101 +1746,69 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
     },
   };
 
-  // `DashboardGridFit` — sizes the grid canvas into the pane. Standard 25px
-  // cells: per-axis stretch absorbs the last <=4% (a fitted screen fills
-  // exactly); otherwise the artboard shrinks to fit a smaller pane or floats
-  // centered at natural size in a bigger one — never blown up. Editable at
-  // any scale; re-fits on resize / fullscreen change (both fire the RO).
+  // `DashboardGridFit` — a grid board fills its pane's width (CSS) with
+  // 25px rows; on a window taller than a screenful the rows GROW (never
+  // shrink) so the board fills the height too, up to 45px (Max,
+  // 2026-12-22: on a tall monitor a third of the page stayed empty under
+  // a one-screen board). A screenful is the size's `rows` (or the widgets'
+  // extent, if lower): `data-fit-rows`, or for the automatic board
+  // `data-fit-sizes` = "min_width:rows,…", the size in force picked by the
+  // board's width exactly as the CSS picks it. Sets `--pk-row` on the pane;
+  // without JavaScript the rows stay 25px.
+  // 25px is the lattice; 45px (1.8×) keeps a widget's shape sane on a
+  // portrait or very tall screen. Literals, not vars: the tests call this
+  // through `module.exports` before the bundle's later lines have run.
+  function pkFitRow(avail, rows) {
+    if (!(rows > 0) || !(avail > 0)) return 25;
+    return Math.max(25, Math.min(45, Math.floor(avail / rows)));
+  }
+
+  function pkFitRowsFor(sizesAttr, boardWidth) {
+    var best = null;
+    String(sizesAttr || "").split(",").forEach(function (pair, i) {
+      var parts = pair.split(":");
+      var min = parseInt(parts[0], 10) || 0;
+      var rows = parseInt(parts[1], 10) || 0;
+      if (i === 0 || boardWidth >= min) best = rows;
+    });
+    return best;
+  }
+
   window.PhoenixKitDashboardsHooks.DashboardGridFit = {
     mounted() {
       var self = this;
-      // Guarded like DashboardFreeFit — the window `resize` listener below is the
-      // fallback where ResizeObserver is unavailable.
-      if (typeof ResizeObserver === "function") {
-        this._ro = new ResizeObserver(function () {
-          self.fit();
-        });
+      this._fit = function () { self.fit(); };
+      if (window.ResizeObserver) {
+        this._ro = new ResizeObserver(this._fit);
         this._ro.observe(this.el);
       }
-      this._onResize = function () {
-        self.fit();
-      };
-      window.addEventListener("resize", this._onResize);
+      window.addEventListener("resize", this._fit);
       this.fit();
     },
-
-    updated() {
-      this.fit();
-    },
-
+    updated() { this.fit(); },
     destroyed() {
       if (this._ro) this._ro.disconnect();
-      window.removeEventListener("resize", this._onResize);
+      window.removeEventListener("resize", this._fit);
     },
-
-    // ONE SCREENFUL, NEVER SCROLLS. The design canvas (cols*25 x rows*25)
-    // scales into the pane:
-    //  - when the pane's shape roughly matches the layout's (per-axis scales
-    //    within ~4% of each other), scale each axis independently — the
-    //    board fills the pane edge-to-edge, cells go imperceptibly
-    //    non-square, no orphan strip;
-    //  - beyond that tolerance, uniform scale + letterbox: an intact
-    //    artboard, centered (designing a portrait layout on a landscape
-    //    monitor shows a phone-shaped frame — never distortion).
     fit() {
-      var canvas = this.el.querySelector(".pk-grid-scale-canvas");
-      var spacer = this.el.querySelector(".pk-grid-scale-spacer");
-      if (!canvas || !spacer) return;
-
-      var designW = parseFloat(this.el.getAttribute("data-design-width")) || canvas.offsetWidth;
-      var designH = parseFloat(this.el.getAttribute("data-design-height")) || canvas.offsetHeight;
-      if (!designW || !designH) return;
-
-      var cs = getComputedStyle(this.el);
-      var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-      var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-      var availW = this.el.clientWidth - padX;
-      var availH = this.el.clientHeight - padY;
-      if (availW <= 0 || availH <= 0) return;
-
-      var sx = availW / designW;
-      var sy = availH / designH;
-      // Tight on purpose: the stretch exists to absorb Fit-screen rounding
-      // (±half a cell ≈ 1-2%), and anything past ~4% visibly distorts the
-      // board's shape — a Square layout must LOOK square.
-      var TOLERANCE = 1.04;
-
-      // STANDARD CELLS: the lattice cell is a real 25px, and the stretch only
-      // absorbs the last few % so a fitted screen fills exactly edge-to-edge.
-      // Anything else renders as an intact artboard: shrunk to fit when the
-      // pane is smaller, FLOATING CENTERED at natural size when it's bigger —
-      // never blown up (a bigger display wants its own fitted layout).
-      if (Math.max(sx, sy) / Math.min(sx, sy) > TOLERANCE || Math.min(sx, sy) > TOLERANCE) {
-        sx = sy = Math.min(sx, sy, 1);
+      var el = this.el;
+      var grid = el.querySelector(".pk-grid");
+      var board = el.querySelector(".pk-board");
+      var rows = el.hasAttribute("data-fit-sizes")
+        ? pkFitRowsFor(el.getAttribute("data-fit-sizes"), board ? board.offsetWidth : 0)
+        : parseInt(el.getAttribute("data-fit-rows"), 10);
+      if (!grid || !rows) {
+        el.style.removeProperty("--pk-row");
+        return;
       }
-
-      // NATIVE sizing, no transform: the grid re-lays-out at the fitted size,
-      // so text and SVG (the analog clock!) render undistorted and crisp —
-      // only the CELL RECTANGLES go imperceptibly non-square in stretch mode.
-      canvas.style.transform = "";
-      canvas.style.width = designW * sx + "px";
-      canvas.style.height = designH * sy + "px";
-      // Widgets clamp their cq type into a consistent px range; the scale var
-      // keeps those clamps proportional when the board renders scaled down.
-      canvas.style.setProperty("--pk-scale", String(Math.min(sx, sy)));
-
-      // The spacer carries the fitted dims; the flex-centered pane positions it.
-      spacer.style.width = designW * sx + "px";
-      spacer.style.height = designH * sy + "px";
-      canvas.style.opacity = "1";
-
-      canvas.style.animation = "none";
-
-      // The caption is editor chrome below the board — show it only when the
-      // letterbox leaves room there (stretch mode fills edge-to-edge).
-      var caption = this.el.querySelector(".pk-grid-caption");
-      if (caption) caption.style.display = availH - designH * sy >= 20 ? "" : "none";
-    },
+      // From the grid's top (in the scrolled page or pane) to the window's
+      // bottom, less the pane's own bottom padding and a small margin.
+      var top = grid.getBoundingClientRect().top + el.scrollTop;
+      var pad = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+      var px = pkFitRow(window.innerHeight - top - pad - 12, rows);
+      el.style.setProperty("--pk-row", px + "px");
+      grid.setAttribute("data-row-px", String(px));
+    }
   };
 
   // `DashboardFitScreen` — the Layout bar's "Fit screen" button: report the
@@ -1400,6 +1919,221 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
     destroyed() {
       if (this._onVis) document.removeEventListener("visibilitychange", this._onVis);
     },
+  };
+
+  // ── Live time hooks ──────────────────────────────────────────────────────
+  // One page-wide scheduler, aligned to the next whole second (never a fixed
+  // interval, which drifts), drives every live time and dial; a woken tab or
+  // a page restored from the back/forward cache renders at once.
+  var ltClients = new Set();
+  var ltTimer = null;
+
+  function ltTick() {
+    ltTimer = null;
+    ltClients.forEach(function (c) {
+      c.render(false);
+    });
+    if (ltClients.size) ltTimer = setTimeout(ltTick, 1000 - (Date.now() % 1000) + 5);
+  }
+
+  function ltJoin(client) {
+    ltClients.add(client);
+    if (!ltTimer) ltTimer = setTimeout(ltTick, 1000 - (Date.now() % 1000) + 5);
+  }
+
+  function ltLeave(client) {
+    ltClients.delete(client);
+    if (!ltClients.size && ltTimer) {
+      clearTimeout(ltTimer);
+      ltTimer = null;
+    }
+  }
+
+  if (typeof document !== "undefined" && !window.__pkLiveTimeWake) {
+    window.__pkLiveTimeWake = true;
+    var wake = function () {
+      if (document.hidden) return;
+      ltClients.forEach(function (c) {
+        c.render(true);
+      });
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
+  }
+
+  // `DashboardLiveTime` — one element of `live_time/1`. Its <time> child is
+  // `phx-update="ignore"`, so a re-render never writes the server snapshot
+  // back over the ticking text; the zone, format and hour cycle travel in
+  // data-* attributes on this root, re-read in `updated()`.
+  window.PhoenixKitDashboardsHooks.DashboardLiveTime = {
+    mounted() {
+      this.read();
+      ltJoin(this);
+      this.render(true);
+    },
+    updated() {
+      this.read();
+      this.render(true);
+    },
+    destroyed() {
+      ltLeave(this);
+    },
+    read() {
+      this.zone = ltZone(this.el);
+      this.format = this.el.getAttribute("data-format") || "time";
+      this.cycle = this.el.getAttribute("data-hour-cycle") || "auto";
+      this.locale = ltLocale(
+        this.el.getAttribute("data-locale") || document.documentElement.lang,
+        navigator.language
+      );
+      this.time = this.el.querySelector("time");
+      // A fixed instant (a countdown's target, a "since"): data-at is an ISO
+      // UTC instant, data-at-wall a wall time in the zone.
+      var iso = this.el.getAttribute("data-at");
+      var wall = this.el.getAttribute("data-at-wall");
+      this.at = iso ? Date.parse(iso) : wall ? ltWallToMs(wall, this.zone) : null;
+      if (this.at !== null && isNaN(this.at)) this.at = null;
+    },
+    flag(name, on) {
+      if (on && !this.el.hasAttribute(name)) this.el.setAttribute(name, "");
+      if (!on && this.el.hasAttribute(name)) this.el.removeAttribute(name);
+    },
+    render(force) {
+      if (!this.time) return;
+      var now = Date.now();
+      var f = this.format;
+      var instant = this.at !== null ? this.at : now;
+      var text = null;
+      try {
+        if (f === "countdown") {
+          if (this.at === null) return;
+          var c = ltCountdown(now, this.at, this.locale);
+          this.flag("data-past", c.past);
+          this.setCountdown(c);
+        } else if (f === "relative") {
+          if (this.at === null) return;
+          text = ltRelative(now, this.at, this.locale);
+        } else if (f === "day_rel") {
+          text = ltDayLabel(ltDayDiff(now, this.zone), this.locale);
+        } else if (f === "offset_diff") {
+          var mine = -new Date(now).getTimezoneOffset();
+          text = ltDiffLabel(ltZoneOffset(now, this.zone) - mine, this.locale);
+        } else if (f === "datetime") {
+          text = ltDateTime(instant, this.zone, this.locale, this.cycle);
+        } else {
+          var p = ltParts(instant, this.zone, this.locale, this.cycle);
+          if (p.fallback) this.el.setAttribute("data-fallback", "1");
+          if (f === "time") {
+            this.setTime(p);
+            var h = ltWall(instant, this.zone).h;
+            this.flag("data-night", h < 6 || h >= 20);
+          } else {
+            text = f === "date_short" ? p.dateShort : f === "date_long" ? p.dateLong : p.offset;
+          }
+        }
+      } catch (_e) {
+        return;
+      }
+      if (text !== null && this.time.textContent !== text) this.time.textContent = text;
+      // The machine-readable instant: a fixed one as it is, now refreshed
+      // once a minute.
+      if (this.at !== null) {
+        var iso = new Date(this.at).toISOString();
+        if (this.time.getAttribute("datetime") !== iso) this.time.setAttribute("datetime", iso);
+      } else if (force || new Date(now).getSeconds() === 0) {
+        this.time.setAttribute("datetime", new Date(now).toISOString());
+      }
+    },
+    setCountdown(c) {
+      var t = this.time;
+      var parts = ["pk-lt-days", "pk-lt-dshort", "pk-lt-hm", "pk-lt-sec"];
+      var els = parts.map(function (cls) { return t.querySelector("." + cls); });
+      if (els.some(function (e) { return !e; })) {
+        t.textContent = "";
+        els = parts.map(function (cls) {
+          var e = document.createElement("span");
+          e.className = cls;
+          t.appendChild(e);
+          return e;
+        });
+      }
+      var vals = [c.daysLong ? c.daysLong + " " : "", c.daysShort ? c.daysShort + " " : "", c.hm, c.sec];
+      els.forEach(function (e, i) {
+        if (e.textContent !== vals[i]) e.textContent = vals[i];
+      });
+    },
+    setTime(p) {
+      var t = this.time;
+      var hm = t.querySelector(".pk-lt-hm");
+      var sec = t.querySelector(".pk-lt-sec");
+      var period = t.querySelector(".pk-lt-period");
+      if (!hm || !sec) {
+        t.textContent = "";
+        hm = document.createElement("span");
+        hm.className = "pk-lt-hm";
+        sec = document.createElement("span");
+        sec.className = "pk-lt-sec";
+        t.appendChild(hm);
+        t.appendChild(sec);
+      }
+      if (p.period && !period) {
+        period = document.createElement("span");
+        period.className = "pk-lt-period";
+        t.appendChild(period);
+      }
+      if (hm.textContent !== p.hm) hm.textContent = p.hm;
+      if (sec.textContent !== p.sec) sec.textContent = p.sec;
+      if (period) {
+        // Where the language puts it: before the time (ko, zh) or after.
+        if (p.periodFirst && t.firstChild !== period) t.insertBefore(period, hm);
+        if (!p.periodFirst && t.lastChild !== period) t.appendChild(period);
+        var text = p.period ? (p.periodFirst ? p.period + " " : " " + p.period) : "";
+        if (period.textContent !== text) period.textContent = text;
+        period.hidden = !p.period;
+      }
+    }
+  };
+
+  // `DashboardClockFace` — the analog dial. CSS animations turn the hands
+  // from the phase in --pk-h/m/s (seconds into the half-day, hour, minute);
+  // this re-phases them from the browser's clock in the dial's zone: on
+  // connect, on waking, every 15 minutes, and at once when the zone's offset
+  // changes (daylight saving). With reduced motion the hands are paused and
+  // stepped here every 30 seconds instead.
+  window.PhoenixKitDashboardsHooks.DashboardClockFace = {
+    mounted() {
+      this.zone = ltZone(this.el);
+      this.reduced =
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      ltJoin(this);
+      this.render(true);
+    },
+    updated() {
+      this.zone = ltZone(this.el);
+      this.render(true);
+    },
+    destroyed() {
+      ltLeave(this);
+    },
+    render(force) {
+      var now = Date.now();
+      var every = this.reduced ? 30000 : 900000;
+      var v;
+      try {
+        v = faceVars(now, this.zone);
+      } catch (_e) {
+        return;
+      }
+      // An hour hand that drifts from the wall time means the offset moved.
+      var drift = this.last ? Math.abs(((v.h - this.last.h - (now - this.lastAt) / 1000) % 43200 + 43200) % 43200) : 0;
+      var shifted = drift > 5 && drift < 43195;
+      if (!force && !shifted && this.lastAt && now - this.lastAt < every) return;
+      this.el.style.setProperty("--pk-h", v.h.toFixed(3));
+      this.el.style.setProperty("--pk-m", v.m.toFixed(3));
+      this.el.style.setProperty("--pk-s", v.s.toFixed(3));
+      this.last = v;
+      this.lastAt = now;
+    }
   };
 
 })();
