@@ -96,12 +96,12 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
     return { w: Math.max(w, 1), h: Math.max(h, 1) };
   }
 
-  // Push and compact — the client half of `PhoenixKitDashboards.Grid.settle/3`,
-  // step for step, so the drag preview is exactly what the server stores.
-  // `items` are {id, x, y, w, h}; `pinned` (an id or null) keeps the cell it
-  // was given; every other widget, in reading order of its current cell (y,
-  // x, id), takes the highest free row in its own columns; then everything
-  // floats as high as it can. Returns new objects in the input order.
+  // Shared helpers for the placement functions below — the client halves of
+  // `PhoenixKitDashboards.Grid.settle/3` and `Grid.pack_up/2`, step for step,
+  // so the drag preview is exactly what the server stores. `items` are
+  // {id, x, y, w, h}; each function returns new objects in the input order.
+  // Spans normalize into the lattice here (MAX_ROWS caps the rows); what each
+  // function does with them is documented on the function itself.
   var MAX_ROWS = 160;
 
   function toInt(v, d) {
