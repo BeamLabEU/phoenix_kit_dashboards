@@ -9,7 +9,7 @@ defmodule PhoenixKitDashboards.SettleTest do
 
   alias PhoenixKitDashboards.Grid
 
-  @cases "test/js/settle_cases.json" |> File.read!() |> Jason.decode!()
+  @cases "test/js/settle_cases.json" |> File.read!() |> JSON.decode!()
 
   for %{"name" => name} = c <- @cases do
     @c c
