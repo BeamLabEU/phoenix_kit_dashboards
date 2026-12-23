@@ -326,7 +326,7 @@ defmodule PhoenixKitDashboards.Placements do
 
     case Settings.update_setting_with_module(
            @setting_key,
-           Jason.encode!(blob),
+           JSON.encode!(blob),
            @module_key,
            opts
          ) do
@@ -643,7 +643,7 @@ defmodule PhoenixKitDashboards.Placements do
   defp decode(""), do: %{}
 
   defp decode(json) when is_binary(json) do
-    case Jason.decode(json) do
+    case JSON.decode(json) do
       {:ok, %{} = blob} -> normalize_blob(blob)
       _ -> %{}
     end

@@ -17,7 +17,7 @@ defmodule PhoenixKitDashboards.PlacementsResolutionTest do
   defp put_blob(blob) do
     PhoenixKit.Settings.update_setting_with_module(
       "dashboards_placements",
-      Jason.encode!(blob),
+      JSON.encode!(blob),
       "dashboards"
     )
   end
@@ -133,7 +133,7 @@ defmodule PhoenixKitDashboards.PlacementsResolutionTest do
 
       PhoenixKit.Settings.update_setting_with_module(
         "dashboards_placements",
-        Jason.encode!(%{
+        JSON.encode!(%{
           "core.admin_home" => [
             "junk",
             42,
