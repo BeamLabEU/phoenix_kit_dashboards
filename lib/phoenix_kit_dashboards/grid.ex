@@ -231,7 +231,7 @@ defmodule PhoenixKitDashboards.Grid do
   @spec settle([{String.t(), map()}], pos_integer(), String.t() | nil) :: [{String.t(), map()}]
   def settle(items, cols, pinned \\ nil) when is_list(items) do
     {norm, pins, rest} = split_pinned(items, cols, pinned)
-    placed = Enum.reduce(sort_reading(rest), pins, fn item, acc -> [sink(item, acc) | acc] end)
+    placed = Enum.reduce(rest, pins, fn item, acc -> [sink(item, acc) | acc] end)
     in_input_order(norm, placed)
   end
 
@@ -244,13 +244,15 @@ defmodule PhoenixKitDashboards.Grid do
   def pack_up(items, cols) when is_list(items) do
     {norm, [], rest} = split_pinned(items, cols, nil)
     # Twice: a widget that rose past an earlier one changes the reading order.
-    placed = Enum.reduce(sort_reading(rest), [], fn item, acc -> [rise(item, acc) | acc] end)
+    placed = Enum.reduce(rest, [], fn item, acc -> [rise(item, acc) | acc] end)
     floated = Enum.reduce(sort_reading(placed), [], fn item, acc -> [rise(item, acc) | acc] end)
     in_input_order(norm, floated)
   end
 
   # Each widget is tracked by its POSITION in `items`, so even duplicate ids
-  # (tampered data) each keep their own cell.
+  # (tampered data) each keep their own cell. `rest` comes in reading order
+  # of the rows as GIVEN, before `normalize/2` caps them: a long phone board
+  # reaches past the cap, and ordering its capped rows would shuffle the end.
   defp split_pinned(items, cols, pinned) do
     norm =
       items
@@ -259,13 +261,16 @@ defmodule PhoenixKitDashboards.Grid do
 
     pin = pinned && Enum.find_value(norm, fn {i, id, _p} -> id == pinned && i end)
     {pins, rest} = Enum.split_with(norm, fn {i, _id, _p} -> i == pin end)
-    {norm, pins, rest}
+    rows = items |> Enum.with_index() |> Map.new(fn {{_id, p}, i} -> {i, given_row(p)} end)
+    {norm, pins, Enum.sort_by(rest, fn {i, id, p} -> {rows[i], p["x"], id, i} end)}
   end
 
   defp in_input_order(norm, placed) do
     by_index = Map.new(placed, fn {i, _id, p} -> {i, p} end)
     Enum.map(norm, fn {i, id, _p} -> {id, Map.fetch!(by_index, i)} end)
   end
+
+  defp given_row(p), do: p["y"] |> Lattice.to_int(0) |> max(0)
 
   # Integer spans inside the columns; y never negative.
   defp normalize(p, cols) do

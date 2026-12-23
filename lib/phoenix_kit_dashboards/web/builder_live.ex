@@ -1181,7 +1181,6 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
         active_layout={@active_layout}
         grid_placement={Dashboards.resolve_placement(@dashboard, @settings_instance, @active_layout)}
         cols={Dashboards.grid_cols(@dashboard, @active_layout)}
-        max_rows={Dashboards.grid_rows(@dashboard, @active_layout)}
         bind_sources={@bind_sources}
         view={assigns[:settings_view]}
       />

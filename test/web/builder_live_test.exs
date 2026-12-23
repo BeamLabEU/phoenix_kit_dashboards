@@ -5,6 +5,7 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
   alias PhoenixKitDashboards.Dashboards
   alias PhoenixKitDashboards.Layout
   alias PhoenixKitDashboards.Paths
+  alias PhoenixKitDashboards.Web.BuilderComponents
 
   defp sign_in(conn) do
     user = user_fixture()
@@ -531,6 +532,57 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       |> render_submit()
 
       assert %{"fx" => 120, "fy" => 80, "fw" => 300, "fh" => 200} = pixel(dashboard.uuid)
+    end
+
+    test "the settings of a widget below the size's rows can still be saved", %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
+      [%{"id" => id}] = dashboard.layout
+      {:ok, dashboard} = Dashboards.place_widget_grid(dashboard, id, "l1", 0, 50)
+      assert Dashboards.grid_rows(dashboard, "l1") < 50
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+      view |> element("button[phx-click='open_settings'][phx-value-id='#{id}']") |> render_click()
+
+      # The browser refuses to submit a number above its input's max.
+      row = view |> element("form[phx-submit='save_settings'] input[name='y']") |> render()
+      assert [_, value] = Regex.run(~r/value="(\d+)"/, row)
+      assert [_, max] = Regex.run(~r/max="(\d+)"/, row)
+      assert value == "51"
+      assert String.to_integer(max) >= 51
+    end
+
+    test "a setting for another view is posted back unchanged, an empty one as empty" do
+      schema = [
+        %{key: "note", type: :string, default: nil, views: ["other"]},
+        %{key: "flag", type: :boolean, default: nil, views: ["other"]},
+        %{key: "limit", type: :number, default: 5, views: ["other"]}
+      ]
+
+      posted = fn settings ->
+        html =
+          render_component(
+            &BuilderComponents.kept_settings/1,
+            schema: schema,
+            settings: settings,
+            view: "shown"
+          )
+
+        for input <- LazyHTML.query(LazyHTML.from_fragment(html), "input"), into: %{} do
+          [name] = LazyHTML.attribute(input, "name")
+          {name, input |> LazyHTML.attribute("value") |> List.first() || ""}
+        end
+      end
+
+      assert posted.(%{}) == %{
+               "settings[note]" => "",
+               "settings[flag]" => "false",
+               "settings[limit]" => "5"
+             }
+
+      assert %{"settings[note]" => "hi", "settings[flag]" => "true"} =
+               posted.(%{"note" => "hi", "flag" => true})
     end
 
     test "move_widget_to places a widget at an absolute px position (drag hook)", %{conn: conn} do

@@ -727,8 +727,8 @@ defmodule PhoenixKitDashboards.Dashboards do
 
   @doc """
   Delete a layout and every widget placement stored under its id (widgets are
-  dashboard-level — they live on in the other layouts, packing first-fit where
-  they had no explicit placement). The last layout can't be deleted
+  dashboard-level — they live on in the other layouts; a layout that followed
+  the deleted one and becomes the first keeps the arrangement it showed). The last layout can't be deleted
   (`{:error, :last_layout}`).
   """
   @spec delete_layout(Dashboard.t(), String.t()) ::
@@ -744,8 +744,17 @@ defmodule PhoenixKitDashboards.Dashboards do
         {:error, :last_layout}
 
       true ->
-        config =
-          Layouts.put_layouts(dashboard.config, Enum.reject(entries, &(&1["id"] == id)))
+        remaining = Enum.reject(entries, &(&1["id"] == id))
+        config = Layouts.put_layouts(dashboard.config, remaining)
+
+        # The first remaining size may only be following the deleted one: pin
+        # it as shown, for itself and for the sizes that follow it from now on.
+        lead = hd(remaining)["id"]
+
+        dashboard =
+          if Layouts.source_id(dashboard, lead) == id,
+            do: materialize_grid(dashboard, lead),
+            else: dashboard
 
         layout = Enum.map(dashboard.layout, &drop_layout_entry(&1, id))
 
@@ -818,11 +827,16 @@ defmodule PhoenixKitDashboards.Dashboards do
   Forget a layout's own arrangement so it follows its source again
   (`Layouts.source_id/2`, normally Computer): every widget is placed afresh
   from there, widths scaled to this layout's columns. The builder's "Reset
-  from …". Not activity-logged.
+  from …". A source that itself only follows this layout (Computer reset from
+  an iPad nobody arranged) is pinned as shown first, so there is something to
+  reset from. Not activity-logged.
   """
   @spec reset_layout(Dashboard.t(), String.t()) ::
           {:ok, Dashboard.t()} | {:error, :stale | Ecto.Changeset.t()}
   def reset_layout(%Dashboard{} = dashboard, layout_id) when is_binary(layout_id) do
+    source = Layouts.source_id(dashboard, layout_id)
+    dashboard = if source, do: materialize_grid(dashboard, source), else: dashboard
+
     save_pinned(dashboard, Enum.map(dashboard.layout, &drop_layout_entry(&1, layout_id)))
   end
 
@@ -1490,7 +1504,15 @@ defmodule PhoenixKitDashboards.Dashboards do
       |> Enum.map(fn {item, p} ->
         s = Map.get(src, item["id"], p)
         {min, _max} = Sizing.bounds(item, layout_id)
-        w = round(int(s["w"], 1) * cols / src_cols)
+
+        # A widget the source has no span for either (added on a third size)
+        # sits there at its type's default, which is not an arrangement to
+        # scale: it takes that default here too.
+        w =
+          if own_span?(item, source),
+            do: round(int(s["w"], 1) * cols / src_cols),
+            else: int(p["w"], 1)
+
         w = w |> max(min(min.w, cols)) |> min(cols) |> max(1)
         h = s["h"] |> int(1) |> max(min.h)
 
@@ -1506,6 +1528,11 @@ defmodule PhoenixKitDashboards.Dashboards do
     |> Enum.map(&Map.delete(&1, "min_w"))
     |> then(&Enum.zip(sorted, &1))
     |> Enum.map(fn {{item, _p, _s}, p2} -> {item, p2} end)
+  end
+
+  # Whether the item stores a width for `layout_id` (or in the legacy flat shape).
+  defp own_span?(item, layout_id) do
+    is_map_key(get_in(item, ["bp", layout_id]) || item, "w")
   end
 
   # Lays the derived widgets out in rows, in order: a widget joins the row

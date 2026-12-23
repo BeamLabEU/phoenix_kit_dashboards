@@ -201,6 +201,41 @@ defmodule PhoenixKitDashboards.ChartsTest do
     assert html =~ "<td>–</td>"
   end
 
+  test "a target above the data and a minimum above zero stay inside the plot" do
+    line = fn extra ->
+      render_component(
+        &Charts.line/1,
+        Map.merge(
+          %{
+            series: [%{label: "M", color: "primary", values: [10, 90]}],
+            x: [%{label: "a"}, %{label: "b"}],
+            target_label: "Target"
+          },
+          extra
+        )
+      )
+    end
+
+    y = fn html ->
+      [_, y] = Regex.run(~r/pk-line-target"[^>]* y1="([^"]+)"/, html)
+      String.to_float(y)
+    end
+
+    # The automatic scale makes room for the target.
+    assert y.(line.(%{target: 400})) == 0.0
+    assert y.(line.(%{target: 300})) == 0.0
+    assert line.(%{target: 400}) =~ ~s(<span class="pk-line-top">400</span>)
+    # A target below zero is drawn there, not at zero.
+    assert y.(line.(%{target: -50})) == 100.0
+    # A fixed scale stands: what is beyond it is drawn at its edge.
+    assert y.(line.(%{target: 400, max: 100})) == 0.0
+
+    # The area under a line on a 50-100 scale stops at the plot's floor.
+    g = Charts.geometry([[60, 80]], 50, 100)
+    assert g.zero == 100.0
+    assert hd(g.areas) =~ "L75.0,100.0 Z"
+  end
+
   test "a stat's delta of 0.0 is flat, better defaults to neutral, an empty trend is none" do
     html = fn extra ->
       render_component(

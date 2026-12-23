@@ -382,7 +382,8 @@ defmodule PhoenixKitDashboards.Charts do
   is negative — a zero line is then drawn) to `max` (default: a round number
   just above the highest). `format` turns a number into words for the scale
   and the screen-reader table (default: the number as it is). `target`
-  draws a dashed reference line at that value, named by `target_label`.
+  draws a dashed reference line at that value, named by `target_label`; an
+  automatic scale makes room for it, a fixed one shows it at its edge.
   """
   attr(:series, :list, required: true)
   attr(:x, :list, required: true)
@@ -395,13 +396,22 @@ defmodule PhoenixKitDashboards.Charts do
 
   def line(assigns) do
     fmt = assigns.format || (&plain/1)
-    geo = geometry(Enum.map(assigns.series, & &1.values), assigns.min, assigns.max, :slot)
+    target = if is_number(assigns.target), do: assigns.target
+
+    geo =
+      geometry(
+        Enum.map(assigns.series, & &1.values),
+        assigns.min,
+        assigns.max,
+        :slot,
+        List.wrap(target)
+      )
 
     assigns =
       assign(assigns,
         fmt: fmt,
         geo: geo,
-        target_y: assigns.target && y_of(num(assigns.target), geo.lo, geo.hi)
+        target_y: target && y_of(target, geo.lo, geo.hi)
       )
 
     ~H"""
@@ -585,9 +595,10 @@ defmodule PhoenixKitDashboards.Charts do
   # of non-nil values — a gap splits it; a run of one point is drawn as a
   # dot), `areas` per series one path filling each run down to the zero
   # line. `align` `:slot` centres each point over its label; `:edge` runs
-  # from the very left to the very right (a figure's trend).
-  def geometry(series_values, min \\ nil, max \\ nil, align \\ :slot) do
-    nums = series_values |> List.flatten() |> Enum.filter(&is_number/1)
+  # from the very left to the very right (a figure's trend). `marks` are
+  # further values the automatic scale must cover (a target line).
+  def geometry(series_values, min \\ nil, max \\ nil, align \\ :slot, marks \\ []) do
+    nums = [marks | series_values] |> List.flatten() |> Enum.filter(&is_number/1)
     {lo, hi} = bounds(nums, min, max)
     zero = y_of(0, lo, hi)
     n = series_values |> Enum.map(&length/1) |> Enum.max(fn -> 0 end)
@@ -639,7 +650,11 @@ defmodule PhoenixKitDashboards.Charts do
     if hi > lo, do: {lo, hi}, else: {lo, lo + 1}
   end
 
-  defp y_of(v, lo, hi), do: Float.round((hi - v) / (hi - lo) * 100, 2)
+  # Never outside the plot: a value beyond a fixed scale is drawn at its edge
+  # (the svg's overflow is visible, so it would run over the rest of the card).
+  defp y_of(v, lo, hi) do
+    ((hi - v) / (hi - lo) * 100) |> max(0.0) |> min(100.0) |> Float.round(2)
+  end
 
   defp polyline([{x, y}]), do: "#{x},#{y} #{x},#{y}"
   defp polyline(pts), do: Enum.map_join(pts, " ", fn {x, y} -> "#{x},#{y}" end)

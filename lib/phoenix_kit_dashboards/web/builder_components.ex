@@ -19,6 +19,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   alias Phoenix.LiveView.JS
   alias PhoenixKitDashboards.Binds
   alias PhoenixKitDashboards.Dashboards
+  alias PhoenixKitDashboards.Grid
   alias PhoenixKitDashboards.Lattice
   alias PhoenixKitDashboards.Layout
   alias PhoenixKitDashboards.Layouts
@@ -1303,7 +1304,6 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   attr(:active_layout, :string, required: true)
   attr(:grid_placement, :map, default: nil)
   attr(:cols, :integer, required: true)
-  attr(:max_rows, :integer, required: true)
   attr(:bind_sources, :map, default: %{})
   attr(:view, :string, default: nil, doc: "the view chosen in the form, while it is open")
 
@@ -1422,7 +1422,9 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
               />
               <%!-- Column/Row maxima are HTML-permissive too: a tight max is
               computed from the CURRENT width, so "shrink + move right" in one
-              save would trip native validation. The server clamps exactly. --%>
+              save would trip native validation. The server clamps exactly. A
+              widget may sit below the size's own rows (the board grows), so
+              those are no maximum for Row either. --%>
               <.input
                 type="number"
                 name="x"
@@ -1436,7 +1438,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
                 name="y"
                 value={@grid_y}
                 min="1"
-                max={@max_rows}
+                max={max(Grid.max_rows(), @grid_y)}
                 label={gettext("Row")}
               />
             </div>
@@ -1514,14 +1516,14 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
       :if={not field_for_view?(field, @view)}
       type="hidden"
       name={"settings[#{field.key}]"}
-      value={kept_value(Map.get(@settings, field.key, field.default))}
+      value={kept_value(field.type, Map.get(@settings, field.key, field.default))}
     />
     """
   end
 
-  defp kept_value(v) when v in [true, "true"], do: "true"
-  defp kept_value(v) when v in [false, "false", nil], do: "false"
-  defp kept_value(v), do: to_string(v)
+  # An unset checkbox posts "false"; any other unset field posts empty.
+  defp kept_value(:boolean, v), do: to_string(v in [true, "true"])
+  defp kept_value(_type, v), do: to_string(v)
 
   # Generated from the widget type's settings_schema. Dynamic field names
   # (`settings[<key>]`) bind via raw name=/value= — core form components accept

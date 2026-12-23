@@ -115,7 +115,7 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
   function settle(items, cols, pinned) {
     var g = gridPrep(items, cols, pinned);
     var placed = g.pin ? [g.pin] : [];
-    g.rest.slice().sort(byReading).forEach(function (it) {
+    g.rest.forEach(function (it) {
       placed.push(drop(it, placed, false));
     });
     return g.inOrder(placed);
@@ -127,7 +127,7 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
     var g = gridPrep(items, cols, null);
     // Twice: a widget that rose past an earlier one changes the reading order.
     var placed = [];
-    g.rest.slice().sort(byReading).forEach(function (it) {
+    g.rest.forEach(function (it) {
       placed.push(drop(it, placed, true));
     });
     var floated = [];
@@ -153,6 +153,11 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
       if (pin === null && pinned != null && it.id === pinned) pin = it;
       else rest.push(it);
     });
+    // In reading order of the rows as GIVEN, before the cap above: a long
+    // phone board reaches past it, and ordering its capped rows would shuffle
+    // the end (the server's split_pinned does the same).
+    var rows = items.map(function (it) { return Math.max(toInt(it.y, 0), 0); });
+    rest.sort(function (a, b) { return rows[a.i] - rows[b.i] || byCell(a, b); });
     return {
       pin: pin,
       rest: rest,
@@ -171,6 +176,10 @@ window.PhoenixKitDashboardsHooks = window.PhoenixKitDashboardsHooks || {};
   // binaries; they agree for the ASCII (UUID) ids layouts carry.
   function byReading(a, b) {
     if (a.y !== b.y) return a.y - b.y;
+    return byCell(a, b);
+  }
+
+  function byCell(a, b) {
     if (a.x !== b.x) return a.x - b.x;
     if (a.id !== b.id) return a.id < b.id ? -1 : 1;
     return a.i - b.i;

@@ -1102,6 +1102,43 @@ defmodule PhoenixKitDashboards.DashboardsTest do
       assert {:error, :last_layout} = Dashboards.delete_layout(d, "l1")
     end
 
+    test "resetting Computer from an iPad nobody arranged takes the iPad as shown",
+         %{dashboard: d, id: id} do
+      {:ok, d} = Dashboards.resize_widget(d, id, "l1", 40, 14)
+      {:ok, d} = Dashboards.add_widget(d, "core.clock")
+      clock = List.last(d.layout)["id"]
+      {:ok, d} = Dashboards.place_widget_grid(d, clock, "l1", 44, 0)
+      tablet = cells(d, "tablet")
+
+      # The iPad is only derived from Computer: dropping Computer's cells first
+      # would leave nothing to make the new arrangement from.
+      assert {:ok, reset} = Dashboards.reset_layout(d, "l1")
+      assert cells(reset, "tablet") == tablet
+      assert %{"w" => 44, "h" => 14} = Dashboards.resolve_placement(reset, id, "l1")
+      assert cells(Dashboards.get(d.uuid), "tablet") == tablet
+    end
+
+    test "deleting Computer keeps the arrangement of the size that takes its place",
+         %{dashboard: d, id: id} do
+      {:ok, d} = Dashboards.resize_widget(d, id, "l1", 40, 14)
+      {:ok, d} = Dashboards.add_widget(d, "core.clock")
+      tablet = cells(d, "tablet")
+
+      assert {:ok, d} = Dashboards.delete_layout(d, "l1")
+      assert Dashboards.first_layout_id(d) == "tablet"
+      assert cells(d, "tablet") == tablet
+    end
+
+    test "a widget added on the phone has its default size on the other sizes" do
+      {:ok, d} = Dashboards.create(%{title: "Phone first", scope: "system"})
+      {:ok, d} = Dashboards.add_widget_at(d, "core.note", "phone", 0, 0)
+      id = hd(d.layout)["id"]
+
+      default = PhoenixKitDashboards.Registry.get("core.note").default_size
+      assert %{"w" => w, "h" => h} = Dashboards.resolve_placement(d, id, "l1")
+      assert {w, h} == {default.w, default.h}
+    end
+
     test "a size nobody arranged is derived from Computer; set_layout_screen sets when it shows",
          %{dashboard: d, id: id} do
       # The note is 10×2 on Computer's 64 columns: on the phone's 16 it is
@@ -1195,5 +1232,10 @@ defmodule PhoenixKitDashboards.DashboardsTest do
       assert Dashboards.resolve_items(d, entry["id"], visible: true) == []
       assert length(Dashboards.resolve_items(d, entry["id"])) == 1
     end
+  end
+
+  defp cells(dashboard, layout_id) do
+    for {item, p} <- Dashboards.resolve_items(dashboard, layout_id),
+        do: {item["id"], Map.take(p, ~w(x y w h))}
   end
 end
