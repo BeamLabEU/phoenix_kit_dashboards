@@ -11,7 +11,7 @@ provider returns from `phoenix_kit_widgets/0`; a dashboard is a user-owned 2D
 canvas of placed widget *instances*, persisted as a JSONB `layout` list, scoped
 personal / system / role.
 
-- **Depends on:** `phoenix_kit` `>= 3.13.0 and < 4.0.0` (Hex — the edit form calls
+- **Depends on:** `phoenix_kit` `>= 3.14.0 and < 4.0.0` (Hex — the edit form calls
   core's `PhoenixKitWeb.PageHeading`, and core's `leaf ~> 0.15` guarantees the Leaf
   `style_nonce`; `Web.CSP` calls core's `PhoenixKitWeb.CSP`, there since 3.10.0) and `db_connection >= 2.10.3`
   (Hex — a security floor for advisory EEF-CVE-2026-133555: db_connection arrives
@@ -211,7 +211,7 @@ Repo-local aliases:
   render does the same.
 - **Render Leaf as `<.live_component module={Leaf}>`**, the one form the CSP
   source test and the settings-id contract are written against. This module has
-  no Leaf requirement of its own; core's floor (3.13.0) requires `leaf ~> 0.15`,
+  no Leaf requirement of its own; core's floor (3.14.0) requires `leaf ~> 0.15`,
   so `style_nonce` (Leaf 0.13.5) is always honoured. With a style nonce Leaf also moves its `style`
   attributes aside for its hook to apply, so the `leaf.js` the page serves must
   match the Hex package.
