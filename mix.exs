@@ -95,7 +95,7 @@ defmodule PhoenixKitDashboards.MixProject do
       # PhoenixKit provides the Module behaviour, Settings API, Repo helper, and
       # the ModuleRegistry we query to discover widget providers.
       #
-      # Floor 3.14.0, the ecosystem-wide minimum (the code itself needs
+      # Floor 3.14.1, the ecosystem-wide minimum (the code itself needs
       # 3.13.0): the edit form names its dashboard through
       # `PhoenixKitWeb.PageHeading` (and the admin header renders
       # `page_heading`), and core's `leaf ~> 0.15` guarantees the Leaf
@@ -108,7 +108,7 @@ defmodule PhoenixKitDashboards.MixProject do
       # `file_references/0` and `expected_schema/0` callbacks.
       # Patch-precise floor in the compound form, so the ceiling stays open
       # through every core 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.14.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.14.1 and < 4.0.0"),
 
       # Security floor for advisory EEF-CVE-2026-133555. db_connection rides in
       # transitively (phoenix_kit -> ecto_sql -> `~> 2.9`), and that requirement
@@ -124,9 +124,6 @@ defmodule PhoenixKitDashboards.MixProject do
       # LiveView powers the dashboard builder and the widget LiveComponents.
       {:phoenix_live_view, "~> 1.1"},
 
-      # Core's `jason` is optional since 3.14, so without a line here it comes only
-      # through deeper deps and clashes with credo's dev/test-only one in `mix deps.get`.
-      {:jason, "~> 1.4", optional: true},
       # Docs
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
 

@@ -13,7 +13,7 @@ defmodule PhoenixKitDashboards.Web.CSP do
       />
 
   `script_nonce` is a string to Leaf, `""` for none; `style_nonce` is `nil` for none.
-  `style_nonce` is Leaf 0.13.5; this module's core floor (3.14.0) requires `leaf ~> 0.15`,
+  `style_nonce` is Leaf 0.13.5; this module's core floor (3.14.1) requires `leaf ~> 0.15`,
   so every Leaf it runs with honours both. Renders stay `<.live_component module={Leaf}>`,
   the one form `test/csp_inline_tags_test.exs` and the builder's id contract are written
   against.
