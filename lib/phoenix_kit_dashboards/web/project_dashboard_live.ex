@@ -60,7 +60,9 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
   on_mount(PhoenixKitDashboards.Web.CSP)
 
   import PhoenixKitDashboards.Web.BuilderComponents,
-    only: [grid_mode: 1, free_mode: 1, pixel_cells: 1]
+    only: [grid_mode: 1, free_mode: 1, pixel_cells: 1, layout_options: 1]
+
+  import PhoenixKitWeb.Components.Core.Select, only: [select: 1]
 
   alias PhoenixKitDashboards.Binds
   alias PhoenixKitDashboards.Dashboards
@@ -258,22 +260,13 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLive do
           phx-change="select_layout"
           class="shrink-0"
         >
-          <select
+          <.select
             name="layout"
-            class="select select-sm select-bordered"
+            value={@active_layout}
+            options={layout_options(Layouts.layouts(@dashboard))}
+            class="select-sm"
             aria-label={gettext("Layout")}
-          >
-            <option value="auto" selected={@active_layout == "auto"}>
-              {gettext("Fits the screen")}
-            </option>
-            <option
-              :for={entry <- Layouts.layouts(@dashboard)}
-              value={entry["id"]}
-              selected={entry["id"] == @active_layout}
-            >
-              {PhoenixKitDashboards.Web.BuilderComponents.layout_label(entry)}
-            </option>
-          </select>
+          />
         </form>
         <button
           id={"#{@id_prefix}fullscreen-btn"}
