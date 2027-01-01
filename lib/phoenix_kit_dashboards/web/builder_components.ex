@@ -1173,7 +1173,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
     ~H"""
     <div class="flex flex-wrap items-center gap-2 border-b border-base-300 bg-base-200/60 px-4 py-1.5">
       <span class="text-xs font-medium opacity-70">{gettext("Preview as")}</span>
-      <form :for={kind <- @kinds} phx-change="preview_as" class="flex items-center gap-1">
+      <form :for={kind <- @kinds} id={"preview-as-#{kind}"} phx-change="preview_as" class="flex items-center gap-1">
         <input type="hidden" name="kind" value={kind} />
         <.select
           name="value"
@@ -1181,6 +1181,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
           prompt={subject_placeholder(kind)}
           options={context_options(kind)}
           class="select-xs"
+          aria-label={subject_placeholder(kind)}
         />
       </form>
       <span class="text-xs opacity-50">

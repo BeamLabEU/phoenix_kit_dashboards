@@ -40,6 +40,14 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
   alias PhoenixKitDashboards.Slots
   alias PhoenixKitDashboards.Web.Helpers
 
+  # What the "Show it here" form starts from.
+  @blank_form %{
+    "audience" => "everyone",
+    "role_uuid" => "",
+    "priority" => "100",
+    "dashboard_uuid" => ""
+  }
+
   # What a place shows is site-wide — the admin home for everyone — so the
   # page needs dashboards.manage. Its tab says so too (core refuses the route),
   # and every write below checks again against the scope as it is now.
@@ -67,7 +75,7 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
        page_section_path: Paths.index(),
        page_crumbs: [],
        open_slot: nil,
-       form_audience: "everyone",
+       place_form: @blank_form,
        error: nil
      )
      |> load()}
@@ -81,22 +89,28 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
 
   @impl true
   def handle_event("open", %{"slot" => slot_key}, socket) do
-    {:noreply, assign(socket, open_slot: slot_key, error: nil, form_audience: "everyone")}
+    {:noreply, assign(socket, open_slot: slot_key, error: nil, place_form: @blank_form)}
   end
 
   def handle_event("close", _params, socket) do
     {:noreply, assign(socket, open_slot: nil, error: nil)}
   end
 
-  def handle_event("set_audience", %{"audience" => audience}, socket) do
-    {:noreply, assign(socket, :form_audience, audience)}
+  # Every field is kept, not only the audience: a re-render (the role fields
+  # appearing, an error) resets a select to what the server marked as selected,
+  # so a choice the server does not know is lost.
+  def handle_event("set_audience", %{"audience" => _} = params, socket) do
+    picked = Map.take(params, Map.keys(@blank_form))
+    {:noreply, assign(socket, :place_form, Map.merge(socket.assigns.place_form, picked))}
   end
 
   def handle_event("place", %{"slot" => slot_key} = params, socket) do
     authorized(socket, fn ->
-      with_slot(socket, slot_key, fn ->
+      socket
+      |> with_slot(slot_key, fn ->
         Placements.put(slot_key, params, Helpers.actor_opts(socket))
       end)
+      |> clear_placed()
     end)
   end
 
@@ -111,6 +125,14 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
   def handle_event("set_priority", %{"slot" => slot_key, "priority" => raw} = params, socket) do
     authorized(socket, fn -> set_priority(socket, slot_key, raw, params) end)
   end
+
+  # Once placed, the form is ready for the next one; after a refusal it keeps
+  # what was picked, so only the wrong field needs changing.
+  defp clear_placed({:noreply, %{assigns: %{error: nil, place_form: form}} = socket}) do
+    {:noreply, assign(socket, :place_form, %{@blank_form | "audience" => form["audience"]})}
+  end
+
+  defp clear_placed(refused), do: refused
 
   defp authorized(socket, fun) do
     if Helpers.can_manage_places?(socket.assigns[:phoenix_kit_current_scope]),
@@ -289,7 +311,7 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
           rows={rows_for(@placements, slot)}
           shareable={@shareable}
           roles={@roles}
-          form_audience={@form_audience}
+          form={@place_form}
         />
       </section>
     </div>
@@ -301,7 +323,7 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
   attr(:rows, :list, required: true)
   attr(:shareable, :list, required: true)
   attr(:roles, :list, required: true)
-  attr(:form_audience, :string, required: true)
+  attr(:form, :map, required: true)
 
   defp place_card(assigns) do
     ~H"""
@@ -380,37 +402,48 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
           </li>
         </ul>
 
-        <form :if={@open} phx-submit="place" phx-change="set_audience" class="flex flex-wrap items-end gap-2 border-t border-base-200 pt-3">
+        <form :if={@open} id={"place-#{@slot.key}"} phx-submit="place" phx-change="set_audience" class="flex flex-wrap items-end gap-2 border-t border-base-200 pt-3">
           <input type="hidden" name="slot" value={@slot.key} />
 
+          <%!-- The ids tie each label to its field: core's label stands beside
+          the select, not around it. --%>
           <.select
+            id={"place-#{@slot.key}-audience"}
             name="audience"
             label={gettext("Who sees it")}
-            value={@form_audience}
+            value={@form["audience"]}
             options={[{gettext("Everyone"), "everyone"}, {gettext("A role"), "role"}]}
             class="select-sm"
           />
 
           <.select
-            :if={@form_audience == "role"}
+            :if={@form["audience"] == "role"}
+            id={"place-#{@slot.key}-role"}
             name="role_uuid"
             label={gettext("Role")}
-            value=""
+            value={@form["role_uuid"]}
             prompt={gettext("Pick a role")}
             options={Enum.map(@roles, &{&1.name, &1.uuid})}
             class="select-sm"
           />
 
-          <label :if={@form_audience == "role"} class="form-control w-24">
-            <span class="label-text text-xs">{gettext("Priority")}</span>
-            <input type="number" name="priority" value="100" class="input input-sm input-bordered" />
-          </label>
+          <.input
+            :if={@form["audience"] == "role"}
+            id={"place-#{@slot.key}-priority"}
+            type="number"
+            name="priority"
+            label={gettext("Priority")}
+            value={@form["priority"]}
+            class="input-sm"
+            wrapper_class="w-24"
+          />
 
           <div class="min-w-56">
             <.select
+              id={"place-#{@slot.key}-dashboard"}
               name="dashboard_uuid"
               label={"#{gettext("Dashboard")} (#{gettext("shared only")})"}
-              value=""
+              value={@form["dashboard_uuid"]}
               prompt={gettext("Pick a dashboard")}
               options={Enum.map(@shareable, &{&1.title, &1.uuid})}
               class="select-sm"
