@@ -82,6 +82,7 @@ defmodule PhoenixKitDashboards.Migrations do
 
   use Ecto.Migration
 
+  alias PhoenixKit.Migrations.ModuleChain
   alias PhoenixKit.Migrations.Postgres.Helpers
   alias PhoenixKitDashboards.Schemas.Dashboard
 
@@ -90,6 +91,8 @@ defmodule PhoenixKitDashboards.Migrations do
   @default_prefix "public"
   @marker_prefix "pkd_schema:"
   @version_table "phoenix_kit_dashboards"
+  # A namespaced marker; a table without one (or with a foreign comment) reads 0.
+  @marker [marker_prefix: @marker_prefix]
 
   @doc "The version this code expects the schema to be at."
   @spec current_version() :: pos_integer()
@@ -164,32 +167,21 @@ defmodule PhoenixKitDashboards.Migrations do
   before making any change.
   """
   @spec migrated_version(keyword() | map()) :: non_neg_integer()
-  def migrated_version(opts \\ []) do
-    opts = with_defaults(opts, @initial_version)
-    read_version(repo(), opts.prefix)
-  end
+  def migrated_version(opts \\ []),
+    do: ModuleChain.migrated_version(@version_table, opts, @marker)
 
   @doc """
   Runtime-safe reader — the one `mix phoenix_kit.update` calls, from a Mix
   task with no migrator running, through PhoenixKit's configured repo
   instead of `Ecto.Migration`'s.
 
-  An invalid prefix is re-raised, matching core's own reader: `0` means
-  "not installed here", so reporting it for a bad prefix would tell the
-  operator something false and send the updater off to install a schema
-  over live data. Genuine unreachability still yields `0`, which is safe
-  only because `up/1` re-reads the version in migration context before
-  touching anything — a wrong `0` costs a redundant migration file, never
-  wrong DDL.
+  Read through core's `PhoenixKit.Migrations.ModuleChain`: `0` only when the
+  version table is confirmed absent (or carries no marker), and a raise, never a
+  guessed `0`, for an invalid prefix or a catalog that cannot be read.
   """
   @spec migrated_version_runtime(keyword() | map()) :: non_neg_integer()
-  def migrated_version_runtime(opts \\ []) do
-    opts = with_defaults(opts, @initial_version)
-    read_version(PhoenixKit.RepoHelper.repo(), opts.prefix)
-  rescue
-    e in ArgumentError -> reraise e, __STACKTRACE__
-    _ -> 0
-  end
+  def migrated_version_runtime(opts \\ []),
+    do: ModuleChain.migrated_version_runtime(@version_table, opts, @marker)
 
   @doc """
   The SQL `up/1` executes, as data — the testable single source. The
@@ -208,7 +200,7 @@ defmodule PhoenixKitDashboards.Migrations do
 
   def up_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = validated_prefix(prefix)
+    prefix = ModuleChain.prefix!(prefix)
     qualified = Helpers.qualify_table(@version_table, prefix)
     users = Helpers.qualify_table("phoenix_kit_users", prefix)
     w = Dashboard.column_widths()
@@ -295,7 +287,7 @@ defmodule PhoenixKitDashboards.Migrations do
 
   def down_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = validated_prefix(prefix)
+    prefix = ModuleChain.prefix!(prefix)
     qualified = Helpers.qualify_table(@version_table, prefix)
 
     if target > 0 do
@@ -309,69 +301,12 @@ defmodule PhoenixKitDashboards.Migrations do
 
   defp with_defaults(opts, version) do
     opts = Enum.into(opts, %{})
-    prefix = validated_prefix(Map.get(opts, :prefix) || @default_prefix)
+    prefix = ModuleChain.prefix!(Map.get(opts, :prefix) || @default_prefix)
 
     opts
     |> Map.put(:prefix, prefix)
     |> Map.put_new(:version, version)
   end
-
-  # Bound parameters throughout — the prefix (and, for symmetry, the table
-  # name) never reach the query text, even though the table name is a
-  # compile-time constant and the prefix is already validated above.
-  defp read_version(repo, prefix) do
-    if table_exists?(repo, prefix) do
-      repo |> table_comment(prefix) |> parse_version()
-    else
-      0
-    end
-  end
-
-  defp table_exists?(repo, prefix) do
-    query = """
-    SELECT EXISTS (
-      SELECT FROM information_schema.tables
-      WHERE table_name = $1 AND table_schema = $2
-    )
-    """
-
-    case repo.query(query, [@version_table, prefix], log: false) do
-      {:ok, %{rows: [[exists?]]}} -> exists?
-      {:error, error} -> raise error
-    end
-  end
-
-  defp table_comment(repo, prefix) do
-    query = """
-    SELECT pg_catalog.obj_description(c.oid, 'pg_class')
-    FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relname = $1 AND n.nspname = $2
-    """
-
-    case repo.query(query, [@version_table, prefix], log: false) do
-      {:ok, %{rows: [[comment]]}} -> comment
-      {:ok, %{rows: []}} -> nil
-      {:error, error} -> raise error
-    end
-  end
-
-  # A `pkd_schema:<N>` comment is this chain's own marker. Anything else on
-  # a table that exists — no comment at all, or someone else's prose (an
-  # adopted table may already carry one) — reads as version 0, never
-  # crashes. `Integer.parse/1`, not `String.to_integer/1`: the latter
-  # RAISES on prose, and that raise would land in
-  # `migrated_version_runtime/1`'s rescue, silently becoming 0 anyway but
-  # for the wrong reason, and not at all in `migrated_version/1`, which has
-  # none.
-  defp parse_version(@marker_prefix <> n) do
-    case Integer.parse(n) do
-      {version, ""} when version >= 0 -> version
-      _ -> 0
-    end
-  end
-
-  defp parse_version(_), do: 0
 
   # The marker is what every later run reads to decide whether it has
   # anything to do, and nothing downstream sanity-checks the number: a
@@ -390,34 +325,4 @@ defmodule PhoenixKitDashboards.Migrations do
   end
 
   defp validate_target!(_target), do: :ok
-
-  # The prefix rules are CORE's, borrowed rather than restated — this V1
-  # does not embed the prefix into any object NAME of its own (every
-  # statement above reaches its table only through `Helpers.qualify_table/2`,
-  # a schema-qualified reference, never a mangled identifier), so the
-  # fallback below exists purely so a prefix behaves identically whether or
-  # not the shared validator happens to be loaded.
-  # `Code.ensure_loaded?` before `function_exported?`: the latter answers
-  # false for a module that simply has not been loaded yet, which under a
-  # release (and in `mix run --no-start`) is the normal state — the check
-  # would silently take the fallback branch and defeat its own purpose.
-  defp validated_prefix(prefix) do
-    if Code.ensure_loaded?(Helpers) and function_exported?(Helpers, :validate_prefix!, 1) do
-      Helpers.validate_prefix!(prefix)
-    else
-      # Older core without the shared validator: apply core's documented
-      # rules here rather than restating a looser local copy that could
-      # drift — lower-case identifiers only, capped at 20 bytes. That cap is
-      # CORE's own `@max_prefix_bytes` (`63 - 1 - 42`), where 42 is the
-      # longest prefix-embedded object name across CORE's entire chain
-      # (e.g. `phoenix_kit_user_role_assignments_uuid_idx`, tracked by
-      # core's own `dev_docs/squash/verify.exs`) — nothing to do with this
-      # module's own object names, which are never prefix-mangled.
-      unless is_binary(prefix) and prefix =~ ~r/^[a-z_][a-z0-9_]*$/ and byte_size(prefix) <= 20 do
-        raise ArgumentError, "invalid schema prefix: #{inspect(prefix)}"
-      end
-    end
-
-    prefix
-  end
 end
