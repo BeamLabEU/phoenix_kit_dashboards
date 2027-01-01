@@ -28,8 +28,15 @@
         #
         ## Design Checks
         #
+        # The manifest is written by core's generator, which spells module names
+        # out on purpose. It is regenerated, never edited.
         {Credo.Check.Design.AliasUsage,
-         [priority: :low, if_nested_deeper_than: 2, if_called_more_often_than: 0]},
+         [
+           priority: :low,
+           if_nested_deeper_than: 2,
+           if_called_more_often_than: 0,
+           files: %{excluded: ["lib/phoenix_kit_dashboards/expected_schema.ex"]}
+         ]},
         {Credo.Check.Design.TagTODO, [priority: :low]},
         {Credo.Check.Design.TagFIXME, []},
 

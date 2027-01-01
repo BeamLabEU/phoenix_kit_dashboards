@@ -11,9 +11,10 @@ provider returns from `phoenix_kit_widgets/0`; a dashboard is a user-owned 2D
 canvas of placed widget *instances*, persisted as a JSONB `layout` list, scoped
 personal / system / role.
 
-- **Depends on:** `phoenix_kit` `>= 3.14.1 and < 4.0.0` (Hex — the edit form calls
-  core's `PhoenixKitWeb.PageHeading`, and core's `leaf ~> 0.15` guarantees the Leaf
-  `style_nonce`; `Web.CSP` calls core's `PhoenixKitWeb.CSP`, there since 3.10.0) and `db_connection >= 2.10.3`
+- **Depends on:** `phoenix_kit` `>= 3.15.0 and < 4.0.0` (Hex — `Migrations` calls core's
+  `PhoenixKit.Migrations.ModuleChain`, `live_time/1` its `PhoenixKit.Utils.Date.strftime/3`,
+  and core's `leaf >= 0.18.3` guarantees the Leaf `document_key` and `style_nonce`; the edit
+  form calls `PhoenixKitWeb.PageHeading`; `Web.CSP` calls core's `PhoenixKitWeb.CSP`, there since 3.10.0) and `db_connection >= 2.10.3`
   (Hex — a security floor for advisory EEF-CVE-2026-133555: db_connection arrives
   transitively via core's ecto_sql, whose `~> 2.9` alone still admits the vulnerable
   release, and a library's own lock never constrains the host, so the floor is a
@@ -211,7 +212,7 @@ Repo-local aliases:
   render does the same.
 - **Render Leaf as `<.live_component module={Leaf}>`**, the one form the CSP
   source test and the settings-id contract are written against. This module has
-  no Leaf requirement of its own; core's floor (3.14.1) requires `leaf ~> 0.15`,
+  no Leaf requirement of its own; core's floor (3.15.0) requires `leaf >= 0.18.3`,
   so `style_nonce` (Leaf 0.13.5) is always honoured. With a style nonce Leaf also moves its `style`
   attributes aside for its hook to apply, so the `leaf.js` the page serves must
   match the Hex package.
@@ -564,12 +565,14 @@ the host's PubSub; broadcast failures never crash a mutation.
 created by **core's** versioned chain (`V133`/`V139`). Its FUTURE shape is now
 owned by this module's own migration chain,
 `PhoenixKitDashboards.Migrations` (`migration_module/0`), following the
-canonical dual-reader protocol `phoenix_kit_hello_world` documents and
-`phoenix_kit_boards`/`phoenix_kit_web_analytics` run in production —
-`migrated_version/1` (migration context, via `Ecto.Migration`'s `repo()`, no
-rescue) and `migrated_version_runtime/1` (the one `mix phoenix_kit.update`
-calls, via `PhoenixKit.RepoHelper.repo()`, rescues to `0` except an invalid
-prefix, which re-raises); `up/1` re-reads the version through
+canonical dual-reader protocol `phoenix_kit_hello_world` documents —
+`migrated_version/1` (migration context, via `Ecto.Migration`'s `repo()`) and
+`migrated_version_runtime/1` (the one `mix phoenix_kit.update` calls, via
+`PhoenixKit.RepoHelper.repo()`). Both read through core's
+`PhoenixKit.Migrations.ModuleChain`: `0` only for a table that is absent or
+carries no marker of ours, a raise (`ModuleChain.UnreadableError`) for a
+catalog that cannot be read and for an invalid prefix — never a guessed `0`,
+which the update task would answer with a migration from version 1. `up/1` re-reads the version through
 `migrated_version/1` before changing anything. The chain version is tracked
 as a `pkd_schema:<N>` `COMMENT ON TABLE` marker; a marker-less table, or one
 carrying a foreign (non-`pkd_schema:`) comment, reads as version 0. Varchar

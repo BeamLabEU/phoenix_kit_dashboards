@@ -89,10 +89,9 @@ defmodule PhoenixKitDashboards.Migrations do
   @initial_version 1
   @current_version 1
   @default_prefix "public"
-  @marker_prefix "pkd_schema:"
   @version_table "phoenix_kit_dashboards"
   # A namespaced marker; a table without one (or with a foreign comment) reads 0.
-  @marker [marker_prefix: @marker_prefix]
+  @marker [marker_prefix: "pkd_schema:"]
 
   @doc "The version this code expects the schema to be at."
   @spec current_version() :: pos_integer()
@@ -271,7 +270,7 @@ defmodule PhoenixKitDashboards.Migrations do
         END
         $$
         """,
-        "COMMENT ON TABLE #{qualified} IS '#{@marker_prefix}#{target}'"
+        version_comment(prefix, target)
       ]
     end
   end
@@ -291,7 +290,7 @@ defmodule PhoenixKitDashboards.Migrations do
     qualified = Helpers.qualify_table(@version_table, prefix)
 
     if target > 0 do
-      ["COMMENT ON TABLE #{qualified} IS '#{@marker_prefix}#{target}'"]
+      [version_comment(prefix, target)]
     else
       ["COMMENT ON TABLE #{qualified} IS NULL"]
     end
@@ -301,12 +300,15 @@ defmodule PhoenixKitDashboards.Migrations do
 
   defp with_defaults(opts, version) do
     opts = Enum.into(opts, %{})
-    prefix = ModuleChain.prefix!(Map.get(opts, :prefix) || @default_prefix)
 
     opts
-    |> Map.put(:prefix, prefix)
+    |> Map.put(:prefix, ModuleChain.prefix!(opts))
     |> Map.put_new(:version, version)
   end
+
+  # Written by the same module that reads it back, so the two formats agree.
+  defp version_comment(prefix, version),
+    do: ModuleChain.version_comment(@version_table, version, [prefix: prefix] ++ @marker)
 
   # The marker is what every later run reads to decide whether it has
   # anything to do, and nothing downstream sanity-checks the number: a

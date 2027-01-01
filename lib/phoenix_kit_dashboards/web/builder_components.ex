@@ -1465,6 +1465,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
             :for={field <- (@widget && @widget.settings_schema) || []}
             :if={field_for_view?(field, @form_view)}
             field={field}
+            instance_id={@instance["id"]}
             value={Map.get(@instance["settings"] || %{}, field.key)}
             bind={field[:context] && Binds.binds(@instance)[field[:context]]}
             source={field[:context] && @bind_sources[field[:context]]}
@@ -1529,6 +1530,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   # (`settings[<key>]`) bind via raw name=/value= — core form components accept
   # that (no %FormField{}) and give us the daisyUI 5 wrapper + label wiring.
   attr(:field, :map, required: true)
+  attr(:instance_id, :string, default: nil, doc: "the widget the form is open for")
   attr(:value, :any, required: true)
   attr(:bind, :any, default: nil)
   attr(:source, :any, default: nil)
@@ -1541,6 +1543,10 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   # Leaf reports content to the HOST process (`{:leaf_changed, …}`), never to a
   # LiveComponent, so `BuilderLive` collects it and merges it on save — see
   # `settings_leaf_id/1` for the id contract that ties the two together.
+  #
+  # The id names the field, not the widget, so `document_key` says whose text it
+  # is: with the form still open, another widget's gear swaps the document
+  # instead of leaving the first one's text to be saved into the second.
   def settings_field(%{field: %{type: :text}} = assigns) do
     ~H"""
     <div class="flex flex-col gap-1">
@@ -1550,6 +1556,7 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
         module={Leaf}
         id={settings_leaf_id(@field.key)}
         content={@value || ""}
+        document_key={@instance_id}
         mode={editor_mode()}
         height="240px"
         debounce={400}

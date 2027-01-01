@@ -7,25 +7,34 @@ defmodule PhoenixKitDashboards.MigrationsVersionTest do
   """
   use PhoenixKitDashboards.DataCase, async: false
 
+  alias PhoenixKit.Migrations.ModuleChain.UnreadableError
   alias PhoenixKitDashboards.Migrations, as: Chain
-  alias PhoenixKitDashboards.Test.Repo, as: VersionRepo
 
-  @moduletag :integration
-  @moduletag :needs_unreleased_core
+  defmodule FailingRepo do
+    @moduledoc false
+    # What a repo answers when the catalog query fails.
+    def query(_sql, _params, _opts), do: {:error, %RuntimeError{message: "connection refused"}}
+  end
+
+  defmodule ExitingRepo do
+    @moduledoc false
+    # What a repo does when its pool is gone.
+    def query(_sql, _params, _opts), do: exit(:noproc)
+  end
 
   @prefix "pk_mc_version_test"
   @table "phoenix_kit_dashboards"
 
   setup do
-    VersionRepo.query!("CREATE SCHEMA #{@prefix}")
+    Repo.query!("CREATE SCHEMA #{@prefix}")
     :ok
   end
 
   defp create_version_table(comment) do
-    VersionRepo.query!("CREATE TABLE #{@prefix}.#{@table} (id integer)")
+    Repo.query!("CREATE TABLE #{@prefix}.#{@table} (id integer)")
 
     if comment do
-      VersionRepo.query!("COMMENT ON TABLE #{@prefix}.#{@table} IS '#{comment}'")
+      Repo.query!("COMMENT ON TABLE #{@prefix}.#{@table} IS '#{comment}'")
     end
   end
 
@@ -51,6 +60,18 @@ defmodule PhoenixKitDashboards.MigrationsVersionTest do
 
   test "the test database's own install reads the current version" do
     assert Chain.migrated_version_runtime() == Chain.current_version()
+  end
+
+  # `mix phoenix_kit.update` answers 0 with a migration from version 1, so a
+  # read that failed must never look like "not installed".
+  for repo <- [FailingRepo, ExitingRepo] do
+    test "a catalog that cannot be read raises instead of reading 0 (#{inspect(repo)})" do
+      previous = Application.fetch_env!(:phoenix_kit, :repo)
+      on_exit(fn -> Application.put_env(:phoenix_kit, :repo, previous) end)
+      Application.put_env(:phoenix_kit, :repo, unquote(repo))
+
+      assert_raise UnreadableError, fn -> Chain.migrated_version_runtime() end
+    end
   end
 
   test "an invalid prefix raises instead of reading 0" do

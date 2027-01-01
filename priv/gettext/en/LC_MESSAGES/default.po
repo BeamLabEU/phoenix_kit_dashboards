@@ -69,7 +69,7 @@ msgstr "Built-in"
 msgid "By role"
 msgstr "By role"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1486
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1487
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:340
 #, elixir-autogen, elixir-format
 msgid "Cancel"
@@ -116,7 +116,7 @@ msgstr "Columns"
 msgid "Compact (counts)"
 msgstr "Compact (counts)"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1005
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1019
 #, elixir-autogen, elixir-format
 msgid "Could not add widget."
 msgstr "Could not add widget."
@@ -178,14 +178,14 @@ msgstr "Dashboard layouts"
 
 #: lib/phoenix_kit_dashboards/web/builder_live.ex:132
 #: lib/phoenix_kit_dashboards/web/builder_live.ex:201
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1015
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1029
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:80
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:156
 #, elixir-autogen, elixir-format
 msgid "Dashboard not found."
 msgstr "Dashboard not found."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1109
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1123
 #, elixir-autogen, elixir-format
 msgid "Dashboard settings"
 msgstr "Dashboard settings"
@@ -267,7 +267,7 @@ msgstr "Empty note — open settings to add text."
 msgid "Fixed once the dashboard is created."
 msgstr "Fixed once the dashboard is created."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1139
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1153
 #: lib/phoenix_kit_dashboards/web/project_dashboard_live.ex:284
 #: lib/phoenix_kit_dashboards/web/slot_components.ex:128
 #, elixir-autogen, elixir-format
@@ -383,7 +383,7 @@ msgstr "Pixel"
 msgid "Pixel (free canvas)"
 msgstr "Pixel (free canvas)"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1024
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1038
 #, elixir-autogen, elixir-format
 msgid "Reloaded — this dashboard was just edited elsewhere."
 msgstr "Reloaded — this dashboard was just edited elsewhere."
@@ -420,13 +420,13 @@ msgstr "Row"
 msgid "Rows"
 msgstr "Rows"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1494
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1495
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:345
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Save"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1491
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1492
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:342
 #, elixir-autogen, elixir-format
 msgid "Saving…"
@@ -488,7 +488,7 @@ msgstr "The linked dashboard no longer exists."
 msgid "This dashboard has no widgets yet."
 msgstr "This dashboard has no widgets yet."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:855
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:869
 #, elixir-autogen, elixir-format
 msgid "This dashboard was deleted."
 msgstr "This dashboard was deleted."
@@ -561,7 +561,7 @@ msgstr "Widget catalog"
 msgid "Widget settings"
 msgstr "Widget settings"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1153
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1167
 #, elixir-autogen, elixir-format
 msgid "Widgets"
 msgstr "Widgets"
@@ -588,7 +588,7 @@ msgstr "Y"
 msgid "You do not have access to this dashboard."
 msgstr "You do not have access to this dashboard."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:840
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:854
 #, elixir-autogen, elixir-format
 msgid "You no longer have access to this dashboard."
 msgstr "You no longer have access to this dashboard."
@@ -659,7 +659,7 @@ msgstr "A personal dashboard can't be shown to other people. Pick a shared one."
 msgid "A role"
 msgstr "A role"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1591
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1598
 #, elixir-autogen, elixir-format
 msgid "A specific one"
 msgstr "A specific one"
@@ -696,7 +696,7 @@ msgstr "Dashboard"
 msgid "Done"
 msgstr "Done"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1605
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1612
 #, elixir-autogen, elixir-format
 msgid "Each person sees their own."
 msgstr "Each person sees their own."
@@ -713,7 +713,7 @@ msgstr "Edit layout"
 msgid "Everyone"
 msgstr "Everyone"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1602
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1609
 #, elixir-autogen, elixir-format
 msgid "Follows whichever page this dashboard is shown on."
 msgstr "Follows whichever page this dashboard is shown on."
@@ -723,7 +723,7 @@ msgstr "Follows whichever page this dashboard is shown on."
 msgid "For your role"
 msgstr "For your role"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1590
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1597
 #, elixir-autogen, elixir-format
 msgid "Mine"
 msgstr "Mine"
@@ -816,7 +816,7 @@ msgstr "That didn't work. Try again."
 msgid "That place no longer exists."
 msgstr "That place no longer exists."
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1589
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1596
 #, elixir-autogen, elixir-format
 msgid "The one this page is about"
 msgstr "The one this page is about"
@@ -826,7 +826,7 @@ msgstr "The one this page is about"
 msgid "This place already shows a dashboard for that audience."
 msgstr "This place already shows a dashboard for that audience."
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1597
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1604
 #, elixir-autogen, elixir-format
 msgid "Which one"
 msgstr "Which one"
@@ -871,13 +871,13 @@ msgstr "%{place} — for a role"
 msgid "%{place} — only you"
 msgstr "%{place} — only you"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1121
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1135
 #: lib/phoenix_kit_dashboards/web/dashboards_live.ex:208
 #, elixir-autogen, elixir-format
 msgid "Shown in"
 msgstr "Shown in"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1122
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1136
 #: lib/phoenix_kit_dashboards/web/dashboards_live.ex:213
 #, elixir-autogen, elixir-format
 msgid "nowhere yet"
@@ -898,7 +898,7 @@ msgstr "about one record"
 msgid "The first page you see after signing in"
 msgstr "The first page you see after signing in"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1119
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1133
 #, elixir-autogen, elixir-format
 msgid "Choose where this dashboard is shown"
 msgstr "Choose where this dashboard is shown"

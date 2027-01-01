@@ -6,6 +6,7 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
   alias PhoenixKitDashboards.Layout
   alias PhoenixKitDashboards.Paths
   alias PhoenixKitDashboards.Web.BuilderComponents
+  alias PhoenixKitDashboards.Web.BuilderLive
 
   defp sign_in(conn) do
     user = user_fixture()
@@ -551,6 +552,48 @@ defmodule PhoenixKitDashboards.Web.BuilderLiveTest do
       assert [_, max] = Regex.run(~r/max="(\d+)"/, row)
       assert value == "51"
       assert String.to_integer(max) >= 51
+    end
+
+    test "another widget's settings opened over an open form bring their own text", %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
+      [first, second] = Enum.map(dashboard.layout, & &1["id"])
+      configure = &Dashboards.configure_widget(&1, &2, %{settings: %{"body" => &3}})
+      {:ok, dashboard} = configure.(dashboard, first, "First text")
+      {:ok, dashboard} = configure.(dashboard, second, "Second text")
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+      render_click(view, "open_settings", %{"id" => first})
+      render_click(view, "open_settings", %{"id" => second})
+
+      # Both forms' editors share one id, so the browser keeps the first text
+      # until it is told to replace it.
+      command = "leaf-command:" <> BuilderComponents.settings_leaf_id("body")
+      assert_push_event(view, ^command, %{action: "set_content", content: "Second text"})
+    end
+
+    test "text the editor reported behind a queued Save is saved", %{conn: conn} do
+      {conn, user} = sign_in(conn)
+      dashboard = fixture_dashboard(user.uuid)
+      {:ok, dashboard} = Dashboards.add_widget(dashboard, "core.note")
+      [%{"id" => id}] = dashboard.layout
+
+      {:ok, view, _html} = live(conn, "/en/admin/dashboards/#{dashboard.uuid}")
+      render_click(view, "open_settings", %{"id" => id})
+
+      # A busy page: the editor's text is still in the mailbox when Save runs.
+      # The handler is called here, in the process that holds the message (the
+      # test client never sends an event while the view is busy).
+      socket = :sys.get_state(view.pid).socket
+      editor_id = BuilderComponents.settings_leaf_id("body")
+      send(self(), {:leaf_changed, %{editor_id: editor_id, markdown: "Last words"}})
+
+      assert {:noreply, _} =
+               BuilderLive.handle_event("save_settings", %{"settings" => %{}}, socket)
+
+      assert [%{"settings" => %{"body" => "Last words"}}] = Dashboards.get(dashboard.uuid).layout
     end
 
     test "a setting for another view is posted back unchanged, an empty one as empty" do

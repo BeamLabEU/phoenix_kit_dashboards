@@ -349,15 +349,25 @@ defmodule PhoenixKitDashboards.Components do
   end
 
   defp snapshot_text(:relative, _snap, _cycle, _now, nil), do: ""
-  defp snapshot_text(:relative, _snap, _cycle, _now, t), do: Calendar.strftime(t, "%-d %b %H:%M")
+  defp snapshot_text(:relative, _snap, _cycle, _now, t), do: date_text(t, "%-d %b %H:%M")
   defp snapshot_text(f, _snap, _cycle, _now, _target) when f in [:day_rel, :offset_diff], do: ""
-  defp snapshot_text(:date_short, %{wall: w}, _c, _n, _t), do: Calendar.strftime(w, "%-d %b")
-  defp snapshot_text(:date_long, %{wall: w}, _c, _n, _t), do: Calendar.strftime(w, "%A, %-d %B")
+  defp snapshot_text(:date_short, %{wall: w}, _c, _n, _t), do: date_text(w, "%-d %b")
+  defp snapshot_text(:date_long, %{wall: w}, _c, _n, _t), do: date_text(w, "%A, %-d %B")
 
   defp snapshot_text(:datetime, %{wall: w}, _c, _n, _t),
-    do: Calendar.strftime(w, "%a %-d %B, %H:%M")
+    do: date_text(w, "%a %-d %B, %H:%M")
 
   defp snapshot_text(:offset, %{label: label}, _c, _n, _t), do: label
+
+  # Day and month names in the page's language, as the browser will write them.
+  # They are core's strings, so core's backend is asked in this module's locale.
+  defp date_text(at, format) do
+    locale = Gettext.get_locale(PhoenixKitDashboards.Gettext)
+
+    Gettext.with_locale(PhoenixKitWeb.Gettext, locale, fn ->
+      PhoenixKit.Utils.Date.strftime(at, format)
+    end)
+  end
 
   defp hour(h, "12h"), do: {pad(rem(h + 11, 12) + 1), if(h < 12, do: "AM", else: "PM")}
   defp hour(h, _cycle), do: {pad(h), nil}

@@ -69,7 +69,7 @@ msgstr "Sisseehitatud"
 msgid "By role"
 msgstr "Rolli järgi"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1486
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1487
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:340
 #, elixir-autogen, elixir-format
 msgid "Cancel"
@@ -116,7 +116,7 @@ msgstr "Veerud"
 msgid "Compact (counts)"
 msgstr "Kompaktne (arvud)"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1005
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1019
 #, elixir-autogen, elixir-format
 msgid "Could not add widget."
 msgstr "Vidina lisamine ebaõnnestus."
@@ -178,14 +178,14 @@ msgstr "Töölaua paigutused"
 
 #: lib/phoenix_kit_dashboards/web/builder_live.ex:132
 #: lib/phoenix_kit_dashboards/web/builder_live.ex:201
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1015
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1029
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:80
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:156
 #, elixir-autogen, elixir-format
 msgid "Dashboard not found."
 msgstr "Töölauda ei leitud."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1109
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1123
 #, elixir-autogen, elixir-format
 msgid "Dashboard settings"
 msgstr "Töölaua seaded"
@@ -267,7 +267,7 @@ msgstr "Tühi märkus — teksti lisamiseks ava seaded."
 msgid "Fixed once the dashboard is created."
 msgstr "Fikseeritud pärast töölaua loomist."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1139
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1153
 #: lib/phoenix_kit_dashboards/web/project_dashboard_live.ex:284
 #: lib/phoenix_kit_dashboards/web/slot_components.ex:128
 #, elixir-autogen, elixir-format
@@ -383,7 +383,7 @@ msgstr "Piksel"
 msgid "Pixel (free canvas)"
 msgstr "Piksel (vaba lõuend)"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1024
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1038
 #, elixir-autogen, elixir-format
 msgid "Reloaded — this dashboard was just edited elsewhere."
 msgstr "Laaditi uuesti — seda töölauda muudeti just mujal."
@@ -420,13 +420,13 @@ msgstr "Rida"
 msgid "Rows"
 msgstr "Read"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1494
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1495
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:345
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Salvesta"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1491
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1492
 #: lib/phoenix_kit_dashboards/web/dashboard_form_live.ex:342
 #, elixir-autogen, elixir-format
 msgid "Saving…"
@@ -488,7 +488,7 @@ msgstr "Lingitud töölauda enam ei eksisteeri."
 msgid "This dashboard has no widgets yet."
 msgstr "Sellel töölaual pole veel vidinaid."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:855
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:869
 #, elixir-autogen, elixir-format
 msgid "This dashboard was deleted."
 msgstr "See töölaud kustutati."
@@ -561,7 +561,7 @@ msgstr "Vidinate kataloog"
 msgid "Widget settings"
 msgstr "Vidina seaded"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1153
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1167
 #, elixir-autogen, elixir-format
 msgid "Widgets"
 msgstr "Vidinad"
@@ -588,7 +588,7 @@ msgstr "Y"
 msgid "You do not have access to this dashboard."
 msgstr "Sul pole sellele töölauale ligipääsu."
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:840
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:854
 #, elixir-autogen, elixir-format
 msgid "You no longer have access to this dashboard."
 msgstr "Sul pole enam sellele töölauale ligipääsu."
@@ -659,7 +659,7 @@ msgstr "Isiklikku töölauda ei saa teistele näidata. Vali jagatud töölaud."
 msgid "A role"
 msgstr "Roll"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1591
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1598
 #, elixir-autogen, elixir-format
 msgid "A specific one"
 msgstr "Kindel valik"
@@ -696,7 +696,7 @@ msgstr "Töölaud"
 msgid "Done"
 msgstr "Valmis"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1605
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1612
 #, elixir-autogen, elixir-format
 msgid "Each person sees their own."
 msgstr "Igaüks näeb enda oma."
@@ -713,7 +713,7 @@ msgstr "Muuda paigutust"
 msgid "Everyone"
 msgstr "Kõik"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1602
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1609
 #, elixir-autogen, elixir-format
 msgid "Follows whichever page this dashboard is shown on."
 msgstr "Järgib lehte, millel seda töölauda kuvatakse."
@@ -723,7 +723,7 @@ msgstr "Järgib lehte, millel seda töölauda kuvatakse."
 msgid "For your role"
 msgstr "Sinu rolli jaoks"
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1590
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1597
 #, elixir-autogen, elixir-format
 msgid "Mine"
 msgstr "Minu oma"
@@ -816,7 +816,7 @@ msgstr "See ei õnnestunud. Proovi uuesti."
 msgid "That place no longer exists."
 msgstr "Seda kohta enam ei ole."
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1589
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1596
 #, elixir-autogen, elixir-format
 msgid "The one this page is about"
 msgstr "See, millest see leht räägib"
@@ -826,7 +826,7 @@ msgstr "See, millest see leht räägib"
 msgid "This place already shows a dashboard for that audience."
 msgstr "Selles kohas on sellele sihtrühmale juba töölaud määratud."
 
-#: lib/phoenix_kit_dashboards/web/builder_components.ex:1597
+#: lib/phoenix_kit_dashboards/web/builder_components.ex:1604
 #, elixir-autogen, elixir-format
 msgid "Which one"
 msgstr "Milline"
@@ -871,13 +871,13 @@ msgstr "%{place} — rollile"
 msgid "%{place} — only you"
 msgstr "%{place} — ainult sina"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1121
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1135
 #: lib/phoenix_kit_dashboards/web/dashboards_live.ex:208
 #, elixir-autogen, elixir-format
 msgid "Shown in"
 msgstr "Kuvatakse"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1122
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1136
 #: lib/phoenix_kit_dashboards/web/dashboards_live.ex:213
 #, elixir-autogen, elixir-format
 msgid "nowhere yet"
@@ -898,7 +898,7 @@ msgstr "käib ühe kirje kohta"
 msgid "The first page you see after signing in"
 msgstr "Esimene leht, mida pärast sisselogimist näed"
 
-#: lib/phoenix_kit_dashboards/web/builder_live.ex:1119
+#: lib/phoenix_kit_dashboards/web/builder_live.ex:1133
 #, elixir-autogen, elixir-format
 msgid "Choose where this dashboard is shown"
 msgstr "Vali, kus seda töölauda kuvatakse"

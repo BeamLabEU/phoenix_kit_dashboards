@@ -72,8 +72,13 @@ defmodule PhoenixKitDashboards.ComponentsTest do
     assert html =~ ~s(data-offset="330")
     assert html =~ "GMT+5:30"
 
-    expected = DateTime.utc_now() |> DateTime.add(-180, :second) |> Calendar.strftime("%H")
-    assert live_time(%{format: :time, zone: "UTC-3"}) =~ expected
+    # The painted hour itself: the `datetime` attribute carries the UTC one.
+    # The clock is read on both sides, so an hour turning in between is fine.
+    shifted = fn -> Calendar.strftime(DateTime.add(DateTime.utc_now(), -3, :hour), "%H") end
+    before = shifted.()
+    html = live_time(%{format: :time, zone: "UTC-3"})
+    assert [_, hour] = Regex.run(~r/class="pk-lt-hm">(\d\d):\d\d</, html)
+    assert hour in [before, shifted.()]
   end
 
   test "12-hour snapshots put the day period apart" do
@@ -103,6 +108,22 @@ defmodule PhoenixKitDashboards.ComponentsTest do
     assert wall =~ ~s(data-at-wall="2026-12-24T18:00")
     # The server's paint is that instant on the zone's wall clock.
     assert wall =~ "Thu 24 December, 18:00"
+  end
+
+  test "the first paint names the day and the month in the page's language" do
+    at = %{zone: "UTC", at_wall: "2026-12-24T18:00"}
+
+    paint = fn locale, format ->
+      Gettext.with_locale(PhoenixKitDashboards.Gettext, locale, fn ->
+        live_time(Map.put(at, :format, format))
+      end)
+    end
+
+    assert paint.("en", :date_long) =~ "Thursday, 24 December"
+    assert paint.("et", :date_long) =~ "Neljapäev, 24 detsember"
+    assert paint.("ru", :date_long) =~ "24 декабря"
+    refute paint.("et", :date_short) =~ "24 Dec"
+    refute paint.("et", :datetime) =~ "December"
   end
 
   test "a countdown marks itself past, and the viewer-relative formats paint nothing" do

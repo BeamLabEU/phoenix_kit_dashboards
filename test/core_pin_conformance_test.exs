@@ -14,9 +14,11 @@ defmodule PhoenixKitDashboards.CorePinConformanceTest do
   repo's own test run would notice, which is why the check is a test rather
   than a convention.
 
-  The requirement is `>= 3.14.1 and < 4.0.0`. The floor is the
-  ecosystem-wide minimum, the core this module is verified against; it has `PhoenixKitWeb.PageHeading` (the edit
-  form's header) and `leaf ~> 0.15` (Leaf's `style_nonce` is always there).
+  The requirement is `>= 3.15.0 and < 4.0.0`. 3.15.0 is the first core with
+  `PhoenixKit.Migrations.ModuleChain` (which `Migrations` reads its version
+  through), `PhoenixKit.Utils.Date.strftime/3` (the widgets' dates) and
+  `leaf >= 0.18.3` (the settings editor's `document_key`). It also has
+  `PhoenixKitWeb.PageHeading`, the edit form's header.
   Since 3.10.0 core also has `PhoenixKitWeb.CSP`, which
   `PhoenixKitDashboards.Web.CSP` calls directly for the Content-Security-Policy
   nonces, and it carries `Settings.update_setting_with_module/4` (which
@@ -26,14 +28,14 @@ defmodule PhoenixKitDashboards.CorePinConformanceTest do
 
   ## Raising the floor again
 
-  Whenever this module starts calling a core function newer than 3.14.1, move
+  Whenever this module starts calling a core function newer than 3.15.0, move
   BOTH the `mix.exs` requirement and `@floor` here, and add the version below
   it to `@must_reject`. A floor that lags the API is invisible to every other
   gate in the repo, because the suite runs against the latest core.
   """
 
-  @floor "3.14.1"
-  @must_admit ["3.14.1", "3.14.2", "3.15.0", "3.99.9"]
+  @floor "3.15.0"
+  @must_admit ["3.15.0", "3.15.1", "3.16.0", "3.99.9"]
   @must_reject [
     "1.7.236",
     "2.0.0",
@@ -46,10 +48,12 @@ defmodule PhoenixKitDashboards.CorePinConformanceTest do
     "3.13.0",
     "3.13.9",
     "3.14.0",
+    "3.14.1",
+    "3.14.9",
     "4.0.0"
   ]
 
-  test "the :phoenix_kit requirement admits every core >= 3.14.1 minor and nothing else" do
+  test "the :phoenix_kit requirement admits every 3.x core from the floor up and nothing else" do
     requirement = core_requirement()
 
     assert match?({:ok, _parsed}, Version.parse_requirement(requirement)),
@@ -60,7 +64,7 @@ defmodule PhoenixKitDashboards.CorePinConformanceTest do
              "`:phoenix_kit` requirement #{inspect(requirement)} rejects core #{version}. " <>
                "A pin that excludes a core minor at or above the floor breaks " <>
                "`mix deps.get` for every host running this module alongside that " <>
-               "core. Keep the floor patch-precise and the ceiling open (`>= 3.14.1 and < 4.0.0`)."
+               "core. Keep the floor patch-precise and the ceiling open (`>= 3.15.0 and < 4.0.0`)."
     end
 
     for version <- @must_reject do
@@ -76,9 +80,9 @@ defmodule PhoenixKitDashboards.CorePinConformanceTest do
     assert Version.match?(@floor, requirement),
            "the requirement must admit the floor #{@floor} itself"
 
-    refute Version.match?("3.9.9", requirement),
-           "core 3.9.9 lacks `PhoenixKitWeb.CSP`, which `Web.CSP` calls directly — " <>
-             "the package would not compile"
+    refute Version.match?("3.14.1", requirement),
+           "core 3.14.1 lacks `PhoenixKit.Migrations.ModuleChain`, which `Migrations` calls — " <>
+             "`mix phoenix_kit.update` would fail on the missing module"
   end
 
   # Resolution order matters. `Mix.Project.config()` is exact, but it reports the

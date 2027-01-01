@@ -625,7 +625,7 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
   defp do_handle_event("save_settings", params, socket) do
     case socket.assigns.settings_instance do
       nil -> {:noreply, socket}
-      instance_id -> save_settings(socket, instance_id, params)
+      instance_id -> socket |> take_reported_text() |> save_settings(instance_id, params)
     end
   end
 
@@ -703,6 +703,20 @@ defmodule PhoenixKitDashboards.Web.BuilderLive do
   defp place_label(%{label: label}) when is_binary(label) and label != "", do: label
   defp place_label(%{slot: %Slot{} = slot}), do: Slot.localized_name(slot)
   defp place_label(%{slot_key: key}), do: key
+
+  # Leaf hands over the last keystrokes as the click on Save takes its focus,
+  # and its component passes them on as a message to this process. On a busy
+  # page (a widget refresh running) Save is already queued ahead of that
+  # message, so what has been reported is taken in before saving.
+  defp take_reported_text(socket) do
+    receive do
+      {:leaf_changed, _payload} = message ->
+        {:noreply, socket} = handle_info(message, socket)
+        take_reported_text(socket)
+    after
+      0 -> socket
+    end
+  end
 
   defp save_settings(socket, instance_id, params) do
     grid? = Dashboard.layout_mode(socket.assigns.dashboard) == "grid"
