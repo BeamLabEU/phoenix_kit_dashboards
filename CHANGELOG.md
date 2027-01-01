@@ -25,12 +25,14 @@ No database migration. Existing boards keep their arrangement: a board's first l
 - **The Clock is rebuilt** (#20). A new one shows the viewer's own time; cities follow daylight saving, and the date, seconds and timezone appear as the box allows. The browser keeps the time, so the server no longer re-renders it every second. A saved timezone is kept, fixed offsets included.
 - **A placed board's actions** (Make it mine, Change, Edit layout) are in a ⋮ menu, and its header is slimmer (#20).
 - **The dashboard form page** uses the same width as the other admin pages and no longer repeats its title; the admin header has it.
+- **The layout, preview and placement pickers** use core's select (#22).
 
 ### Fixed
 
 - **`mix phoenix_kit.update` no longer takes an unreadable database for a missing installation** (#21). The migration version is read through core's `PhoenixKit.Migrations.ModuleChain`, which raises when it cannot read instead of answering 0.
 - **One widget's rich text could be saved into another** when a second widget's settings were opened before the first form had appeared.
 - **The last words typed into a rich-text setting could be lost on Save** while the page was busy refreshing widgets.
+- **The placement form on Places keeps the dashboard already chosen** when the audience is switched or the save is refused (#22).
 
 ## 0.10.0 - 2026-12-20
 
