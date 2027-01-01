@@ -20,7 +20,8 @@ defmodule PhoenixKitDashboards.Web.SlotComponents do
   use PhoenixKitWeb, :html
   use Gettext, backend: PhoenixKitDashboards.Gettext
 
-  import PhoenixKitDashboards.Web.BuilderComponents, only: [grid_mode: 1, free_mode: 1]
+  import PhoenixKitDashboards.Web.BuilderComponents,
+    only: [grid_mode: 1, free_mode: 1, layout_options: 1]
 
   alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKitDashboards.Layouts
@@ -106,14 +107,13 @@ defmodule PhoenixKitDashboards.Web.SlotComponents do
         phx-change="select_layout"
         class="shrink-0"
       >
-        <select name="layout" class="select select-xs select-bordered" aria-label={gettext("Layout")}>
-          <option value="auto" selected={@active_layout == "auto"}>
-            {gettext("Fits the screen")}
-          </option>
-          <option :for={entry <- @layouts} value={entry["id"]} selected={entry["id"] == @active_layout}>
-            {PhoenixKitDashboards.Web.BuilderComponents.layout_label(entry)}
-          </option>
-        </select>
+        <.select
+          name="layout"
+          value={@active_layout}
+          options={layout_options(@layouts)}
+          class="select-xs"
+          aria-label={gettext("Layout")}
+        />
       </form>
 
       <%!-- A placed board is the one most likely to be put on a wall, so it

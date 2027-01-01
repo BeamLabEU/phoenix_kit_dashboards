@@ -383,43 +383,39 @@ defmodule PhoenixKitDashboards.Web.PlacesLive do
         <form :if={@open} phx-submit="place" phx-change="set_audience" class="flex flex-wrap items-end gap-2 border-t border-base-200 pt-3">
           <input type="hidden" name="slot" value={@slot.key} />
 
-          <label class="form-control">
-            <span class="label-text text-xs">{gettext("Who sees it")}</span>
-            <select name="audience" class="select select-sm select-bordered">
-              <option value="everyone" selected={@form_audience == "everyone"}>
-                {gettext("Everyone")}
-              </option>
-              <option value="role" selected={@form_audience == "role"}>
-                {gettext("A role")}
-              </option>
-            </select>
-          </label>
+          <.select
+            name="audience"
+            label={gettext("Who sees it")}
+            value={@form_audience}
+            options={[{gettext("Everyone"), "everyone"}, {gettext("A role"), "role"}]}
+            class="select-sm"
+          />
 
-          <label :if={@form_audience == "role"} class="form-control">
-            <span class="label-text text-xs">{gettext("Role")}</span>
-            <select name="role_uuid" class="select select-sm select-bordered">
-              <option value="">{gettext("Pick a role")}</option>
-              <option :for={role <- @roles} value={role.uuid}>{role.name}</option>
-            </select>
-          </label>
+          <.select
+            :if={@form_audience == "role"}
+            name="role_uuid"
+            label={gettext("Role")}
+            value=""
+            prompt={gettext("Pick a role")}
+            options={Enum.map(@roles, &{&1.name, &1.uuid})}
+            class="select-sm"
+          />
 
           <label :if={@form_audience == "role"} class="form-control w-24">
             <span class="label-text text-xs">{gettext("Priority")}</span>
             <input type="number" name="priority" value="100" class="input input-sm input-bordered" />
           </label>
 
-          <label class="form-control min-w-56">
-            <span class="label-text text-xs">
-              {gettext("Dashboard")}
-              <span class="opacity-60">({gettext("shared only")})</span>
-            </span>
-            <select name="dashboard_uuid" class="select select-sm select-bordered">
-              <option value="">{gettext("Pick a dashboard")}</option>
-              <option :for={dashboard <- @shareable} value={dashboard.uuid}>
-                {dashboard.title}
-              </option>
-            </select>
-          </label>
+          <div class="min-w-56">
+            <.select
+              name="dashboard_uuid"
+              label={"#{gettext("Dashboard")} (#{gettext("shared only")})"}
+              value=""
+              prompt={gettext("Pick a dashboard")}
+              options={Enum.map(@shareable, &{&1.title, &1.uuid})}
+              class="select-sm"
+            />
+          </div>
 
           <.button type="submit" size="sm">{gettext("Show it here")}</.button>
         </form>

@@ -659,6 +659,11 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
   def layout_label(%{"name" => "Phone"}), do: gettext("Phone")
   def layout_label(%{"name" => name}), do: name
 
+  @doc false
+  # The layout picker's options: "Fits the screen", then each saved size.
+  def layout_options(layouts),
+    do: [{gettext("Fits the screen"), "auto"} | Enum.map(layouts, &{layout_label(&1), &1["id"]})]
+
   defp layout_icon(%{"id" => "l1"}), do: "hero-computer-desktop"
   defp layout_icon(%{"id" => "tablet"}), do: "hero-device-tablet"
   defp layout_icon(%{"id" => "phone"}), do: "hero-device-phone-mobile"
@@ -1170,16 +1175,13 @@ defmodule PhoenixKitDashboards.Web.BuilderComponents do
       <span class="text-xs font-medium opacity-70">{gettext("Preview as")}</span>
       <form :for={kind <- @kinds} phx-change="preview_as" class="flex items-center gap-1">
         <input type="hidden" name="kind" value={kind} />
-        <select name="value" class="select select-xs select-bordered">
-          <option value="">{subject_placeholder(kind)}</option>
-          <option
-            :for={{label, value} <- context_options(kind)}
-            value={value}
-            selected={@context[kind] == value}
-          >
-            {label}
-          </option>
-        </select>
+        <.select
+          name="value"
+          value={@context[kind]}
+          prompt={subject_placeholder(kind)}
+          options={context_options(kind)}
+          class="select-xs"
+        />
       </form>
       <span class="text-xs opacity-50">
         {gettext("Only changes what you see here.")}

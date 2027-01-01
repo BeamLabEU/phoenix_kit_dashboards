@@ -176,10 +176,10 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLiveTest do
 
     test "the screen picks the size by default; each size can be chosen",
          %{conn: conn, dashboard: dashboard, viewer: viewer} do
-      {:ok, _view, html} = mount_tab(conn, %{"dashboard_uuid" => dashboard.uuid}, user: viewer)
+      {:ok, view, html} = mount_tab(conn, %{"dashboard_uuid" => dashboard.uuid}, user: viewer)
 
       assert html =~ "select_layout"
-      assert html =~ ~s(value="auto" selected)
+      assert has_element?(view, ~s(option[value="auto"][selected]))
       assert html =~ "Fits the screen"
       # Every size's cells ride on the cards; the board's width picks one.
       assert html =~ "@container pkboard (min-width: 640px)"
@@ -198,7 +198,7 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLiveTest do
       |> element("form[phx-change=select_layout]")
       |> render_change(%{"layout" => second})
 
-      assert render(view) =~ ~s(value="#{second}" selected)
+      assert has_element?(view, ~s(option[value="#{second}"][selected]))
 
       # A broadcast re-renders the whole board; it must not yank the viewer
       # back to Layout 1.
@@ -206,7 +206,7 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLiveTest do
 
       html = render(view)
       assert html =~ "Ops Board v2"
-      assert html =~ ~s(value="#{second}" selected)
+      assert has_element?(view, ~s(option[value="#{second}"][selected]))
     end
 
     test "an unknown layout id falls back instead of blanking the board",
@@ -218,7 +218,7 @@ defmodule PhoenixKitDashboards.Web.ProjectDashboardLiveTest do
       |> element("form[phx-change=select_layout]")
       |> render_change(%{"layout" => "nope"})
 
-      assert render(view) =~ ~s(value="auto" selected)
+      assert has_element?(view, ~s(option[value="auto"][selected]))
     end
   end
 
