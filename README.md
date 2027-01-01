@@ -3,31 +3,32 @@
 Customizable dashboards for [PhoenixKit](https://github.com/BeamLabEU/phoenix_kit).
 
 Compose dashboard pages from **widgets** contributed by any PhoenixKit module.
-A widget is a self-contained `Phoenix.LiveComponent`; a grid dashboard is an
-ordered set of **user-defined layouts** (e.g. "Desktop", "Wall TV") —
-each a named grid whose columns divide the board's width while every row is
-a real 25px, so the board **fills the page's width and grows downward** (the
-page scrolls; nothing shrinks). Layouts are managed from a tab strip in the
-builder (add copies the active layout; rename/delete inline). Widgets anchor
-at explicit cells and never overlap; dropping, adding or resizing a widget
-onto others **pushes them down, and everything floats up** (no holes), with
-the drag preview showing exactly the layout the drop stores. Below a phone
-width the board becomes one column in reading order. Widget content
-self-fits via container queries. A dashboard opens instantly
-on its first layout — or a specific one via the `?layout=<id>` deep link
-(handy for wall displays). A second dashboard type is a **pixel canvas** (exact-px placement,
-deliberate overlap via z-order). The grid is **server-rendered**
-(Phoenix-first — it renders and is operable without JavaScript via the
-settings modal); drag/resize/catalog-drag are progressive enhancement via the
-module's own hooks (`js_sources/0`). Dashboards persist per user (personal)
-and per system/role (shared).
+A widget is a self-contained `Phoenix.LiveComponent`.
+
+- **A grid dashboard fills the page's width and grows downward.** Its columns
+  divide the board's width and its rows are a real 25px (up to 45px when a tall
+  window has room), so the page scrolls and nothing shrinks.
+- **Each board has an arrangement per screen size**: Computer, iPad and Phone,
+  plus custom ones (e.g. "Wall TV"). A viewer gets the one that fits the board's
+  width, chosen in CSS alone. A size nobody has arranged is derived from
+  Computer. `?layout=<id>` opens one size, handy for a wall display.
+- **Widgets stay where they are dropped.** What they land on moves down, nothing
+  moves up, and **Tidy up** closes the gaps on request. The drag preview shows
+  exactly the layout the drop stores.
+- **A pixel canvas** is the second dashboard type: exact-px placement, with
+  deliberate overlap via z-order.
+
+Both are **server-rendered** and work without JavaScript through the settings
+modal; dragging, resizing and dragging from the catalog are enhancements from the
+module's own hooks (`js_sources/0`). Dashboards are personal, shared with
+everyone, or shared with a role.
 
 ## Installation
 
 Add to your PhoenixKit host app's `mix.exs`:
 
 ```elixir
-{:phoenix_kit_dashboards, "~> 0.10"}
+{:phoenix_kit_dashboards, "~> 0.11"}
 ```
 
 Run `mix deps.get`, then apply migrations with `mix phoenix_kit.update`. The
@@ -74,6 +75,7 @@ re-stamps it.
 |------|----------|---------|
 | `/admin/dashboards` | `DashboardsLive` | Manage page — list / create / delete dashboards |
 | `/admin/dashboards/:uuid` | `BuilderLive` | The 2D grid builder for one dashboard |
+| `/admin/dashboards/kit` | `KitLive` | The widget kit: every component and widget at each box size, light and dark (needs `dashboards.manage`) |
 
 Paths honor the host's PhoenixKit URL prefix + locale via
 `PhoenixKitDashboards.Paths` — never hardcode them.
@@ -143,7 +145,8 @@ changing the config at runtime.
 |--------|----------------|
 | `PhoenixKitDashboards.Widget` | Widget **type** struct + the plain-map provider contract |
 | `PhoenixKitDashboards.Registry` | Runtime discovery + cached catalog (built-ins ∪ providers), filtered by enablement & permissions |
-| `PhoenixKitDashboards.Widgets.*` | Built-in widgets (Note, Clock, Module stats) |
+| `PhoenixKitDashboards.Widgets.*` | Built-in widgets (Note, Clock, World clock, Countdown, Module stats) |
+| `PhoenixKitDashboards.Components`, `Charts`, `Format` | The parts widgets are built from: the card and its states, live times, figures and charts, numbers and money |
 | `PhoenixKitDashboards.Schemas.Dashboard` | Dashboard schema — JSONB `layout` of widget instances (table created by core migration V133) |
 | `PhoenixKitDashboards.Dashboards` | Context: CRUD + clone, layout persistence, add/remove/reorder/resize/move widget, configure (settings+view), layout mode + zoom |
 | `PhoenixKitDashboards.Web.DashboardsLive` | Manage page (list / create personal·shared·role / clone / delete) |
@@ -154,12 +157,12 @@ changing the config at runtime.
 In place: the provider contract (**view variants + size-awareness + live
 `refresh_interval`**), discovery, persistence, the Phoenix-first server-rendered
 grid with **two layout modes** — a **grid** that fills the page's width (explicit
-cells, push-and-compact drag via the module's own `DashboardGridDrag`, resize snaps
-to cells and pushes its neighbours) and a **free pixel canvas** (drag + resize
+cells, free placement, an arrangement per screen size, resize snaps to cells and
+pushes its neighbours down) and a **free pixel canvas** (drag + resize
 anywhere, exact px, no snapping, zoom to fit) — **corner-drag resize** (pixel-smooth;
 size inputs in the Settings modal as the no-hook fallback), **personal / shared / by-role authoring +
-per-user cloning**, **live refresh** (host `send_update` loop; the Clock ticks and
-the projects widgets poll), activity logging, and the full DB/LiveView test
+per-user cloning**, **live refresh** (host `send_update` loop; the projects widgets poll;
+clocks and countdowns are kept by the browser), activity logging, and the full DB/LiveView test
 harness. `phoenix_kit_projects` ships **five** real widgets (projects board,
 workload, single-project status, ongoing tasks, schedule) — the first provider.
 
@@ -172,7 +175,3 @@ Remaining:
 - **Dynamic settings selects**: single-project widgets pick a project via a
   free-text setting (the settings schema is static); a dynamic picker is a
   follow-up.
-
-> **Core dependency:** the layout-mode / zoom feature uses a per-dashboard
-> `config` column shipped as core migration **V139 (unreleased)**. Until it's
-> released, run against local core (`PHOENIX_KIT_PATH=../phoenix_kit`).

@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.11.0 - 2027-01-01
+
+No database migration. Existing boards keep their arrangement: a board's first layout becomes its Computer size, and nothing is rewritten until the board is next edited.
+
+### Added
+
+- **Screen sizes** (#20). Every grid board has Computer, iPad and Phone arrangements (64, 32 and 16 columns), plus custom ones such as a wall TV. A viewer gets the one that fits the board's width, chosen in CSS alone. A size nobody has arranged is derived from Computer, and **Reset from …** derives it again.
+- **World clock and Countdown widgets** (#20). World clock shows up to six places, each with its day and how far ahead or behind it is. Countdown runs to a moment, then shows the time since or a message.
+- **Parts to build widgets from** (#20): `PhoenixKitDashboards.Components` (the card with its empty, loading, denied and error states, live times and an analog dial), `Charts` (figures, progress, bars, columns, lines, record lists) and `Format` (numbers, money and short forms in English, Estonian and Russian). They size themselves to their box, use the theme's colours and work under a nonce-only Content-Security-Policy.
+- **A widget kit page** at `dashboards/kit`, for holders of `dashboards.manage`, shows every component and built-in widget at each box size, light and dark.
+- **Two additions to the widget contract:** a settings field may be `type: :datetime`, and `views: ["analog"]` shows a field only while one of those views is chosen.
+
+### Changed
+
+- **Requires `phoenix_kit >= 3.15.0 and < 4.0.0`** (was `>= 3.13.0`). A host on an older core updates core together with this release (`mix deps.update phoenix_kit`).
+- **A grid board fills the page's width with real 25px rows** (#20), grown up to 45px on a tall window, instead of scaling a fixed picture to fit. The page scrolls and lists show whole rows.
+- **A widget stays where it is dropped** (#20). What it lands on moves down instead of the drop being refused, nothing moves up, and **Tidy up** closes the gaps. The whole card is the drag handle, and the other widgets move live while dragging.
+- **The Clock is rebuilt** (#20). A new one shows the viewer's own time; cities follow daylight saving, and the date, seconds and timezone appear as the box allows. The browser keeps the time, so the server no longer re-renders it every second. A saved timezone is kept, fixed offsets included.
+- **A placed board's actions** (Make it mine, Change, Edit layout) are in a ⋮ menu, and its header is slimmer (#20).
+- **The dashboard form page** uses the same width as the other admin pages and no longer repeats its title; the admin header has it.
+
+### Fixed
+
+- **`mix phoenix_kit.update` no longer takes an unreadable database for a missing installation** (#21). The migration version is read through core's `PhoenixKit.Migrations.ModuleChain`, which raises when it cannot read instead of answering 0.
+- **One widget's rich text could be saved into another** when a second widget's settings were opened before the first form had appeared.
+- **The last words typed into a rich-text setting could be lost on Save** while the page was busy refreshing widgets.
+
 ## 0.10.0 - 2026-12-20
 
 ### Changed
